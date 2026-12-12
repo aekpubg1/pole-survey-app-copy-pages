@@ -228,6 +228,48 @@ async function photoCounts(db: any, tags: string[]) {
   return (tags ?? []).map((tag) => ({ tag: String(tag ?? ""), count: counts.get(String(tag ?? "").toUpperCase()) ?? 0 }));
 }
 
+/* ส่งออกรูปตามเส้นทาง: routes = [{runId, no}] → รายการรูปของแต่ละสาย พร้อมลิงก์ดาวน์โหลดชั่วคราว (1 ชม.)
+   รูปของสาย = storage key ที่บันทึกในสรุปสาย + รูปที่ผูก run_id/cable_no ของสายนั้น */
+async function getRoutePhotos(db: any, routesInput: unknown) {
+  const routes = (Array.isArray(routesInput) ? routesInput : []).slice(0, 500)
+    .map((x: any) => ({ runId: String(x?.runId ?? "").trim(), no: Number(x?.no) || 0 })).filter((x) => x.runId && x.no);
+  if (!routes.length) throw new Error("ไม่มีเส้นทางที่บันทึกแล้วให้ส่งออกรูป");
+  const out: any[] = [];
+  let total = 0;
+  for (const rt of routes) {
+    const { data: sum, error } = await db.from("cable_summaries").select("route_name,owner,tags_json,photo_keys_json,status").eq("run_id", rt.runId).eq("line_no", rt.no).maybeSingle();
+    if (error) throw error;
+    if (!sum) continue;
+    const keys = new Set<string>((Array.isArray(sum.photo_keys_json) ? sum.photo_keys_json : []).map(String).filter((k: string) => k.startsWith("survey-photos/")));
+    const { data: linked, error: le } = await db.from("pole_photos").select("storage_key").eq("run_id", rt.runId).eq("cable_no", String(rt.no)).limit(2000);
+    if (le) throw le;
+    for (const x of linked ?? []) if (x.storage_key) keys.add(String(x.storage_key));
+    const list = [...keys];
+    const meta = new Map<string, any>();
+    for (let i = 0; i < list.length; i += 200) {
+      const { data, error: me } = await db.from("pole_photos").select("storage_key,tag,captured_at,file_name").in("storage_key", list.slice(i, i + 200));
+      if (me) throw me;
+      for (const m of data ?? []) meta.set(String(m.storage_key), m);
+    }
+    const photos: any[] = [];
+    for (let i = 0; i < list.length; i += 100) {
+      const batch = list.slice(i, i + 100);
+      const { data: signed, error: se } = await db.storage.from(BUCKET).createSignedUrls(batch, 60 * 60);
+      if (se) throw se;
+      (signed ?? []).forEach((sg: any, j: number) => {
+        const key = batch[j], m = meta.get(key) ?? {};
+        if (!sg?.signedUrl) return;
+        photos.push({ key, url: sg.signedUrl, tag: String(m.tag ?? ""), takenAt: m.captured_at ?? null, fileName: String(m.file_name ?? key.split("/").pop() ?? "") });
+      });
+    }
+    photos.sort((a, b) => String(a.takenAt ?? "").localeCompare(String(b.takenAt ?? "")));
+    total += photos.length;
+    out.push({ runId: rt.runId, no: rt.no, routeName: String(sum.route_name ?? ""), owner: String(sum.owner ?? ""), status: String(sum.status ?? ""), tags: normTags(sum.tags_json), photos });
+    if (total > 5000) break;
+  }
+  return { routes: out, total };
+}
+
 /* ---------- ข้อมูลเสา (ฟอร์มสำรวจ) ---------- */
 async function saveSurvey(db: any, p: any) {
   const toNullableNumber = (v: unknown) => v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v)) ? Number(v) : null;
@@ -651,6 +693,7 @@ async function compat(db: any, method: string, args: any[]) {
       if (error) throw error;
       return data;
     }
+    case "getRoutePhotos": return await getRoutePhotos(db, args[1]);
     case "getCablesAtPole": return await getCablesAtPole(db, args[1], args[2]);
     case "updateSurveyedCable": return await updateSurveyedCable(db, args[0] ?? {});
     case "deleteSurveyedCable": return await deleteSurveyedCable(db, args[1], args[2]);

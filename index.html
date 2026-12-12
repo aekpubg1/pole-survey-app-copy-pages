@@ -521,7 +521,7 @@
     <div class="seg" style="margin:6px 0"><button type="button" data-uf="src" data-s="saved" class="on">สำรวจแล้ว (ฐานข้อมูล)</button><button type="button" data-uf="src" data-s="draft">ลากในโหมดพาดสาย</button></div>
     <input id="ufQ" placeholder="ค้นหา: ชื่อเส้นทาง / เจ้าของ / TAG เสา" autocomplete="off">
     <div class="rp-actions"><button type="button" class="ghost" data-uf="reload">โหลดข้อมูลใหม่</button></div>
-    <div class="rp-actions"><button type="button" class="ghost" id="ufExportAll" data-uf="exportall" title="ส่งออกทุกเส้นในหมวดที่เลือกอยู่ด้านบน">ส่งออกทั้งหมดเป็น KML</button></div>
+    <div class="rp-actions"><button type="button" class="ghost" id="ufExportAll" data-uf="exportall" title="ส่งออกทุกเส้นในหมวดที่เลือกอยู่ด้านบน">ส่งออกทั้งหมดเป็น KML</button><button type="button" class="ghost" id="ufPhotoAll" data-uf="photoall" title="ส่งออกรูปถ่ายของเส้นทางที่แสดงอยู่ในรายการ เป็นไฟล์ ZIP ตั้งชื่อตามเส้นทาง">ส่งออกรูปเป็น ZIP</button></div>
     <div id="ufList"></div>
   </div>
 </div>
@@ -3137,7 +3137,7 @@ function ufDetail(it){
   }).join('');
   return '<div class="ufd">'+(L.length?'<div class="hint" style="margin:0 0 4px">'+L.join(' · ')+'</div>':'<div class="hint" style="margin:0 0 4px">ยังไม่ระบุรายละเอียดสาย</div>')+
     '<div class="rp-actions" style="margin:4px 0"><button type="button" class="ghost" data-uf="show">ดูบนแผนที่</button>'+(it.draft?'':'<button type="button" class="ghost" data-uf="edit">แก้ไข</button>')+'<button type="button" class="ghost" data-uf="copy">คัดลอก TAG</button></div>'+
-    '<div class="rp-actions" style="margin:4px 0"><button type="button" class="ghost" data-uf="export">ส่งออก KML เส้นนี้</button><button type="button" class="danger" data-uf="del">'+(it.draft?'ลบเส้นร่าง':'ลบสาย')+'</button></div>'+
+    '<div class="rp-actions" style="margin:4px 0"><button type="button" class="ghost" data-uf="export">ส่งออก KML เส้นนี้</button>'+(it.draft?'':'<button type="button" class="ghost" data-uf="photozip">ส่งออกรูปเส้นนี้ (ZIP)</button>')+'<button type="button" class="danger" data-uf="del">'+(it.draft?'ลบเส้นร่าง':'ลบสาย')+'</button></div>'+
     '<div class="hint" style="margin:6px 0 3px">ลำดับเสาที่สายพาดผ่าน (แตะเสาเพื่อดูตำแหน่ง · กด 📷 เพื่อดูรูปถ่ายของเสา)</div><div class="ufchain">'+chain+'</div></div>';
 }
 /* ---------- คลี่สาย: แตะเสาบนแผนที่ → แสดงข้อมูลเส้นทางทุกสายที่พาดผ่านเสานั้น ---------- */
@@ -3250,6 +3250,9 @@ function ufRender(){
   $('ufCount').textContent=all.length+' สาย'+(uf.src==='saved'&&surv.t?' · ซิงก์ '+surv.t:'');
   var exportAllBtn=$('ufExportAll');
   if(exportAllBtn){ exportAllBtn.textContent='ส่งออกทั้งหมดเป็น KML ('+sourceCount+' สาย)'; exportAllBtn.disabled=!sourceCount; }
+  var photoAllBtn=$('ufPhotoAll');
+  if(photoAllBtn){ photoAllBtn.style.display=uf.src==='saved'?'':'none'; photoAllBtn.disabled=!all.length||ufPhotoZip.busy;
+    photoAllBtn.textContent=ufPhotoZip.busy?'กำลังส่งออกรูป…':'ส่งออกรูปเป็น ZIP ('+all.length+' สาย'+(uf.q?' ที่ค้นพบ':'')+')'; }
   var shown=all.slice(0,uf.limit);
   box.innerHTML=shown.length?(shown.map(ufRow).join('')+(all.length>shown.length?'<button type="button" class="ghost" data-uf="more" style="width:100%">แสดงเพิ่ม ('+(all.length-shown.length)+')</button>':'')):
     '<div class="hint">'+(uf.src==='draft'?'ยังไม่มีเส้นที่กด "เสร็จเส้นนี้" ในโหมดพาดสายบนเสา':(uf.q?'ไม่พบสายที่ตรงกับคำค้น':'ยังไม่มีสายที่สำรวจแล้ว'))+'</div>';
@@ -3290,6 +3293,62 @@ function ufExportKml(items, allMode){
     setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1500);
     toast('ส่งออก KML แล้ว '+list.length+' เส้นทาง'+(skipped?' (ข้าม '+skipped+' เส้นที่พิกัดไม่ครบ)':'')+' · '+name);
   }catch(err){ toast('ส่งออก KML ไม่สำเร็จ: '+((err&&err.message)||String(err)),true); }
+}
+/* ส่งออกรูปถ่ายของเส้นทางที่บันทึกแล้วเป็น ZIP
+   โครงสร้าง: <ชื่อเส้นทาง>/<ลำดับเสา>_<TAG>_<รูปที่>.jpg + รายการรูป.csv
+   ชื่อเส้นทาง = ชื่อที่บันทึกในฐานข้อมูล (เจ้าของ_เส้นที่_n_TAGต้นทาง) */
+var ufPhotoZip={busy:false};
+function ufSafeName(s,max){ return String(s==null?'':s).replace(/[\\/:*?"<>|\r\n\t]+/g,'_').replace(/\s+/g,' ').trim().slice(0,max||80)||'ไม่ระบุ'; }
+function ufZipStamp(v){ var d=new Date(v); if(!isFinite(d.getTime())) return ''; return d.getFullYear()+'-'+z2(d.getMonth()+1)+'-'+z2(d.getDate())+' '+z2(d.getHours())+':'+z2(d.getMinutes()); }
+function ufExportPhotos(items,allMode){
+  if(ufPhotoZip.busy) return toast('กำลังส่งออกรูปอยู่ กรุณารอสักครู่',true);
+  var list=(items||[]).filter(function(it){ return !it.draft&&it.runId&&it.no; });
+  if(!list.length) return toast('ไม่มีเส้นทางที่บันทึกแล้วให้ส่งออกรูป (เส้นร่างยังไม่มีรูปในฐานข้อมูล)',true);
+  if(!window.JSZip) return toast('โหลดตัวสร้างไฟล์ ZIP ไม่สำเร็จ — ตรวจการเชื่อมต่อแล้วลองใหม่',true);
+  ufPhotoZip.busy=true; ufRender(); toast('กำลังค้นหารูปของ '+list.length+' เส้นทาง …');
+  gs('getRoutePhotos',[getCode(),list.map(function(it){ return {runId:it.runId,no:it.no}; })]).then(function(res){
+    var routes=(res&&res.routes||[]).filter(function(r){ return r.photos&&r.photos.length; });
+    var total=routes.reduce(function(n,r){ return n+r.photos.length; },0);
+    if(!total) throw new Error('เส้นทางที่เลือกยังไม่มีรูปถ่าย');
+    if(total>300&&!confirm('พบรูป '+total.toLocaleString()+' รูปจาก '+routes.length+' เส้นทาง — ไฟล์ ZIP อาจใหญ่และใช้เวลานาน ทำต่อหรือไม่?')) throw new Error('ยกเลิก');
+    var zip=new JSZip(), jobs=[], used=Object.create(null), csv=[['เส้นทาง','สายที่','เจ้าของ','ลำดับเสา','TAG','ไฟล์','วันที่ถ่าย']];
+    routes.forEach(function(r){
+      var folder=ufSafeName(r.routeName||('สาย_'+r.no),90), up=(r.tags||[]).map(function(t){ return String(t).toUpperCase(); }), per=Object.create(null);
+      if(used[folder]) folder+='_'+r.runId.replace(/[^0-9A-Za-z.-]/g,'')+'_'+r.no; used[folder]=1;
+      var w=String(Math.max(up.length,1)).length<3?3:String(up.length).length;
+      r.photos.forEach(function(p){
+        var tag=String(p.tag||'').toUpperCase(), pos=up.indexOf(tag), seq=pos>=0?String(pos+1):'0';
+        while(seq.length<w) seq='0'+seq;
+        var k=(per[tag]=(per[tag]||0)+1), ext=(/\.(png|webp|jpe?g)$/i.exec(p.fileName||'')||[,'jpg'])[1].toLowerCase();
+        var name=seq+'_'+ufSafeName(tag||'ไม่ระบุTAG',40)+'_'+k+'.'+ext;
+        jobs.push({path:folder+'/'+name,url:p.url});
+        csv.push([r.routeName,r.no,r.owner,pos>=0?pos+1:'',tag,folder+'/'+name,ufZipStamp(p.takenAt)]);
+      });
+    });
+    zip.file('รายการรูป.csv','\uFEFF'+csv.map(function(row){ return row.map(function(v){ v=String(v==null?'':v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }).join(','); }).join('\r\n'));
+    var done=0, failed=0, idx=0;
+    function worker(){
+      if(idx>=jobs.length) return Promise.resolve();
+      var j=jobs[idx++];
+      return fetch(j.url).then(function(rp){ if(!rp.ok) throw new Error('HTTP '+rp.status); return rp.blob(); })
+        .then(function(b){ zip.file(j.path,b,{binary:true}); },function(){ failed++; })
+        .then(function(){ done++; if(done%5===0||done===jobs.length) toast('กำลังดาวน์โหลดรูป '+done+' / '+jobs.length+' …'); return worker(); });
+    }
+    return Promise.all([worker(),worker(),worker(),worker()]).then(function(){
+      if(failed===jobs.length) throw new Error('ดาวน์โหลดรูปไม่สำเร็จทั้งหมด — ตรวจการเชื่อมต่อ');
+      toast('กำลังสร้างไฟล์ ZIP …');
+      return zip.generateAsync({type:'blob',compression:'STORE'});
+    }).then(function(blob){
+      var base=allMode?('รูปเส้นทาง_'+(routes.length===1?ufSafeName(routes[0].routeName,90):('สำรวจแล้ว_'+routes.length+'เส้นทาง'))):('รูปเส้นทาง_'+ufSafeName(routes[0].routeName||('สาย_'+routes[0].no),90));
+      var name=base+'_'+stampName()+'.zip';
+      var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },4000);
+      toast('ส่งออกรูปแล้ว '+(jobs.length-failed)+' รูป · '+routes.length+' เส้นทาง'+(failed?' (ดาวน์โหลดไม่ได้ '+failed+' รูป)':'')+' · '+name,!!failed);
+    });
+  }).catch(function(e){
+    var m=(e&&e.message)||String(e);
+    if(m!=='ยกเลิก') toast('ส่งออกรูปไม่สำเร็จ: '+(/getRoutePhotos|not a function/.test(m)?'ฝั่งเซิร์ฟเวอร์ยังไม่รองรับ — ตรวจว่าได้ Deploy Edge Function pole-survey-api ฉบับล่าสุดแล้ว':m),true);
+  }).then(function(){ ufPhotoZip.busy=false; ufRender(); });
 }
 function ufCur(){ return uf.all.filter(function(x){ return x.key===uf.exp; })[0]; }
 function ufClearHi(){ if(uf.hi){ uf.hi.setMap(null); uf.hi=null; } if(uf.mk){ uf.mk.setMap(null); uf.mk=null; } }
@@ -3363,6 +3422,7 @@ $('unfoldPanel').addEventListener('click',function(e){
   else if(a==='more'){ uf.limit+=40; ufRender(); }
   else if(a==='reload'){ uf.photoCounts={}; uf.photoCountLoaded={}; uf.photoCountLoading={}; survReloadAll(); toast('กำลังโหลดเส้นทางและจำนวนรูปถ่ายใหม่…'); }
   else if(a==='exportall'){ ufExportKml(ufBase(uf.src),true); }
+  else if(a==='photoall'){ ufExportPhotos(ufItems(),true); }
   else if(a==='tog'){ var k=t.dataset.k; uf.focus=''; uf.exp=(uf.exp===k?'':k); ufClearHi(); ufRender(); if(uf.exp) ufShow(true); }
   else if(a==='photos'){
     var photoIt=ufCur(); if(!photoIt) return;
@@ -3377,6 +3437,7 @@ $('unfoldPanel').addEventListener('click',function(e){
     else if(a==='edit'){ var key=it.key; ufClose(); sedOpen(key); }
     else if(a==='copy') copyText(it.tags.join(', '));
     else if(a==='export') ufExportKml([it],false);
+    else if(a==='photozip') ufExportPhotos([it],false);
     else if(a==='del') ufDelete();
     else if(a==='pole') ufPole(it,+t.dataset.i);
   }
