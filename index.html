@@ -7420,6 +7420,8 @@ function closeSidePanels(keep){
   if(keep!=='pole') setSheet(false);
   if(keep!=='layers'&&panelOpen){ panelOpen=false; renderKmlPanel(); $('btnLayers').classList.remove('on'); }
   if(keep!=='unfold'&&uf.open) ufClose();
+  /* แผงสำรวจแนวสายอยู่ตำแหน่งเดียวกับแผงขวาอื่น: ย่อแผงไว้ (โหมดสำรวจยังทำงาน กดไอคอนสำรวจเพื่อเปิดกลับ) */
+  if(keep!=='run'&&$('runPanel').style.display==='flex') runPanelShow(false);
 }
 $('sheetTop').onclick=function(){ setSheet(!$('sheet').classList.contains('open')); };
 $('sheetTop').onkeydown=function(e){ if(e.target!==this) return; if(e.key==='Enter'||e.key===' '){ e.preventDefault(); this.onclick(); } };
