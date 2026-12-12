@@ -1,4 +1,4 @@
-# สำรวจสายสื่อสารบนเสา — OpenStreetMap + Supabase
+# สำรวจสายสื่อสารบนเสา — หน้าเว็บ Apps Script v97 + Google Maps + Supabase
 
 ไฟล์ชุดนี้สำหรับเผยแพร่หน้าเว็บผ่าน GitHub Pages เท่านั้น ฐานข้อมูลและ API ยังคงอยู่บน Supabase โปรเจกต์ `pole-survey-app-copy` (`pejjgshrhimywsuaxjjm`)
 
@@ -6,7 +6,8 @@
 - `index.html` — หน้าเว็บ
 - `config.js` — URL ของ Supabase Edge Function และ publishable key (เป็น public key สำหรับ client ไม่ใช่ secret key)
 - `offline-bridge.js` — เชื่อมคำสั่งเดิมของหน้าเว็บกับ Supabase API และรองรับคิวงานออฟไลน์
-- `leaflet-compat.js` — ปรับการเรียก API แผนที่เดิมให้ใช้ Leaflet/OpenStreetMap
+- `supabase/functions/pole-survey-api/index.ts` — ซอร์สของ Edge Function (v2 รองรับคำสั่งของหน้าเว็บ v97)
+- `config.js` มี `MAPS_KEY` = Google Maps API key (ควรจำกัด HTTP referrer ให้ aekpubg1.github.io)
 - `service-worker.js`, `manifest.webmanifest`, `icons/` — PWA
 - `Deploy-PoleSurvey-GitHub-Pages.ps1` — สคริปต์ส่งไฟล์จาก Windows ไปยัง repository ที่กำหนด
 

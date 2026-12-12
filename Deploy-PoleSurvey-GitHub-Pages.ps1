@@ -4,7 +4,7 @@ $RepoUrl = 'https://github.com/aekpubg1/pole-survey-app-copy-pages.git'
 Write-Host 'Deploy Pole Survey app to GitHub Pages' -ForegroundColor Cyan
 Write-Host ('Current folder: ' + (Get-Location).Path)
 
-$required = @('index.html', 'config.js', 'leaflet-compat.js', 'offline-bridge.js', 'service-worker.js', 'manifest.webmanifest')
+$required = @('index.html', 'config.js', 'offline-bridge.js', 'service-worker.js', 'manifest.webmanifest')
 foreach ($file in $required) {
     if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
         throw "Missing file: $file. Open PowerShell in the folder that contains index.html."
@@ -47,7 +47,7 @@ git add --all
 if ($LASTEXITCODE -ne 0) { throw 'Could not stage files in Git.' }
 git diff --cached --quiet
 if ($LASTEXITCODE -eq 1) {
-    git commit -m 'Deploy pole survey app with OpenStreetMap'
+    git commit -m 'Deploy pole survey app (v97 + Google Maps)'
     if ($LASTEXITCODE -ne 0) { throw 'Could not create the Git commit.' }
 } elseif ($LASTEXITCODE -gt 1) {
     throw 'Could not check staged changes in Git.'

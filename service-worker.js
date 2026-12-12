@@ -1,16 +1,13 @@
-/* Static shell cache only. API, OpenStreetMap tiles and photo links are not precached. */
-const CACHE_NAME = 'pole-survey-app-copy-shell-v6';
+/* Static shell cache only. API, Google Maps and photo links are not cached here. */
+const CACHE_NAME = 'pole-survey-app-copy-shell-v7';
 const SHELL = [
-  './', './index.html', './config.js', './offline-bridge.js', './leaflet-compat.js', './manifest.webmanifest',
+  './', './index.html', './config.js', './offline-bridge.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png'
 ];
 const STATIC_CDN_ASSETS = [
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
-  'https://unpkg.com/leaflet-editable@1.3.2/src/Leaflet.Editable.js',
   'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'
 ];
-const STATIC_CDN_HOSTS = new Set(['unpkg.com', 'cdnjs.cloudflare.com']);
+const STATIC_CDN_HOSTS = new Set(['cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com']);
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then(async (cache) => {
     await cache.addAll(SHELL);
@@ -26,7 +23,7 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (STATIC_CDN_HOSTS.has(url.hostname) && ['script', 'style'].includes(request.destination)) {
+  if (STATIC_CDN_HOSTS.has(url.hostname) && ['script', 'style', 'font'].includes(request.destination)) {
     event.respondWith(caches.open(CACHE_NAME).then(async (cache) => {
       const cached = await cache.match(request);
       try {

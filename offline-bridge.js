@@ -15,11 +15,12 @@
   var syncing = false;
   var queuedWrites = new Set([
     'uploadPolePhoto', 'uploadPhoto', 'saveSurvey', 'saveCableStop', 'updateSurveyedCable',
-    'deleteSurveyedCable', 'saveRouteKml', 'saveRouteDraft', 'saveRunDraft', 'clearRunDraft'
+    'deleteSurveyedCable', 'undoCableStop', 'saveRouteKml', 'saveRouteDraft', 'saveRunDraft', 'clearRunDraft'
   ]);
   var cachedReads = new Set([
     'getPoles', 'getPolePhotos', 'getPolePhotoCounts', 'getSurveyedChanges',
-    'getSurveyedRoutes', 'getCablesAtPole', 'getSurveyVersion', 'reverseGeocode'
+    'getSurveyedRoutes', 'getCablesAtPole', 'getSurveyVersion', 'reverseGeocode',
+    'getRdLayers', 'getRdPoleInfo'
   ]);
 
   function localError(message) { var e = new Error(message); e.isLocalBridgeError = true; return e; }
@@ -184,7 +185,7 @@
     var isRun = method.toLowerCase().indexOf('run') >= 0;
     var key = isRun ? 'run' : 'route';
     if (method === 'saveRouteDraft' || method === 'saveRunDraft') {
-      var payload = String(args.length >= 3 ? args[2] || '' : args[1] || '');
+      var payload = String(args[1] || '');
       return dbPut('kv', { key: 'draft:' + key, value: payload, savedAt: Date.now() });
     }
     if (method === 'clearRunDraft') return dbDelete('kv', 'draft:run');
@@ -269,7 +270,7 @@
     }).then(function () {
       if (method === 'saveRouteDraft' || method === 'saveRunDraft') {
         var isRun = method === 'saveRunDraft';
-        var payload = String(args.length >= 3 ? args[2] || '' : args[1] || '');
+        var payload = String(args[1] || '');
         return dbPut('cache', { key: 'draft:' + (isRun ? 'run' : 'route'), value: payload, savedAt: Date.now() });
       }
     }).then(function () {
