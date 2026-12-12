@@ -1376,9 +1376,10 @@ function askCode(msg){
   var c=prompt(msg||'กรอกรหัสเข้าใช้งาน'); if(c===null) return false;
   setCode(c.trim()); return true;
 }
-/* ใช้งานทั่วไปไม่ต้องใช้รหัสแล้ว — ถามรหัสเฉพาะงานผู้ดูแล (อัปโหลด Excel เสา, อัปโหลด RD03/RD05, ลบสาย) */
+/* ยกเลิกรหัสเข้าใช้งานทั้งหมดแล้ว — ADMIN_CODE_ON=true เพื่อกลับมาถามรหัสก่อนอัปโหลด Excel เสา, อัปโหลด RD03/RD05, ลบสาย */
+var ADMIN_CODE_ON=false;
 function adminCode(){
-  if(getCode()) return true;
+  if(!ADMIN_CODE_ON||getCode()) return true;
   var c=prompt('งานนี้ต้องใช้รหัสผู้ดูแล (อัปโหลด/ลบข้อมูล)\nกรอกรหัสเข้าใช้งาน');
   if(c===null||!c.trim()) return false;
   setCode(c.trim()); return true;

@@ -3,7 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 /*
  * pole-survey-api — API ของหน้าเว็บสำรวจสายสื่อสาร (GitHub Pages) บน Supabase
  * รูปแบบคำขอ: POST { method, args } เหมือน google.script.run ของ Apps Script
- * v6: ตรวจรหัสเฉพาะ importPoles / importRdData / deleteSurveyedCable
+ * v7: ไม่ใช้รหัสเข้าใช้งาน (v6: ตรวจรหัสเฉพาะ importPoles / importRdData / deleteSurveyedCable)
  * v2: รองรับคำสั่งของหน้าเว็บ Apps Script v97 (getPolesPacked, RD03/RD05, heartbeat,
  *     งานค้างแยกตามเครื่อง, undoCableStop) และยังรองรับหน้าเว็บรุ่นก่อน
  */
@@ -55,8 +55,9 @@ function suppliedCode(method: string, args: any[]) {
   if (["saveSurvey", "saveCableStop", "updateSurveyedCable", "undoCableStop"].includes(method)) return String(args[0]?.code ?? "");
   return String(args[0] ?? "");
 }
-/* ใช้งานทั่วไป (ดูแผนที่ สำรวจ บันทึก ถ่ายรูป) ไม่ต้องใช้รหัส — ตรวจรหัสเฉพาะงานผู้ดูแลที่เขียนทับ/ลบข้อมูลจำนวนมาก */
-const ADMIN_METHODS = new Set(["importPoles", "importRdData", "deleteSurveyedCable"]);
+/* ตั้งแต่ v7 ผู้ใช้เลือกยกเลิกรหัสทั้งหมด — ไม่มีคำสั่งใดต้องใช้รหัส
+   (ถ้าจะกลับมาใช้รหัส ให้ใส่ชื่อคำสั่ง เช่น "importPoles", "importRdData", "deleteSurveyedCable") */
+const ADMIN_METHODS = new Set<string>([]);
 async function authorize(db: any, method: string, args: any[]) {
   if (!ADMIN_METHODS.has(method)) return;
   let expected = Deno.env.get("POLE_APP_ACCESS_CODE_SHA256")?.trim().toLowerCase() || "";
