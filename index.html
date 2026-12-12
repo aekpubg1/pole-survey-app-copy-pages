@@ -1690,7 +1690,7 @@ function rdlPanelHtml(){
   });
   else lines.push('ข้อมูลจากรายงาน RD03 / RD05 (ไฟล์ .xlsx) — ติ๊กเพื่อโหลด');
   if(rdlAny()) lines.push('สีเสา: ฟ้า = RD03 · ส้ม = RD05 · ครึ่งฟ้าครึ่งส้ม = มีทั้งสอง · ในโหมด "เลือกเสาคลุมพื้นที่" เสาม่วง/แดงคงสีเดิม และมีมุมซ้ายบนฟ้า = RD03, มุมขวาบนส้ม = RD05');
-  if(rdlAny()) lines.push('เคล็ดลับ: ปิด "แสดงหมุดเสา" เพื่อดูเฉพาะเสาในชั้นนี้');
+  if(rdlAny()) lines.push('เคล็ดลับ: ปิด "เสาทั้งหมด" เพื่อดูเฉพาะเสาในชั้นนี้');
   h+='<div class="hint">'+lines.join('<br>')+'</div>';
   return h;
 }
@@ -3381,12 +3381,93 @@ $('unfoldPanel').addEventListener('click',function(e){
     else if(a==='pole') ufPole(it,+t.dataset.i);
   }
 });
+/* ---------- อัปโหลดไฟล์ Excel/CSV เพื่อเพิ่ม/อัปเดตข้อมูลเสา (ตาราง poles ใน Supabase) ---------- */
+var poleUp=false;
+function poleCsvRows_(text){
+  text=String(text).replace(/^\uFEFF/,'');
+  var rows=[], row=[], f='', q=false;
+  for(var i=0;i<text.length;i++){
+    var ch=text.charAt(i);
+    if(q){ if(ch==='"'){ if(text.charAt(i+1)==='"'){ f+='"'; i++; } else q=false; } else f+=ch; }
+    else if(ch==='"') q=true;
+    else if(ch===','){ row.push(f); f=''; }
+    else if(ch==='\n'||ch==='\r'){ if(ch==='\r'&&text.charAt(i+1)==='\n') i++; row.push(f); rows.push(row); row=[]; f=''; }
+    else f+=ch;
+  }
+  if(f!==''||row.length){ row.push(f); rows.push(row); }
+  return rows;
+}
+function poleParseRows_(rows){
+  var norm=function(v){ return String(v==null?'':v).replace(/[\s_.()]+/g,'').toLowerCase(); };
+  var isTag=function(h){ return h==='tag'||h==='tagเสา'||h==='tagเสาไฟฟ้า'||h==='เลขเสา'||h==='รหัสเสา'||h==='เสา'; };
+  var hi=-1;
+  for(var i=0;i<Math.min(rows.length,30);i++){ if((rows[i]||[]).some(function(v){ return isTag(norm(v)); })){ hi=i; break; } }
+  if(hi<0) throw new Error('ไม่พบหัวคอลัมน์ TAG — แถวหัวตารางต้องมี TAG, LAT, LON (และ ขนาดเสา ถ้ามี)');
+  var head=(rows[hi]||[]).map(norm);
+  function col(list){ for(var c=0;c<head.length;c++) if(head[c]&&list.indexOf(head[c])>=0) return c; return -1; }
+  var cT=col(['tag','tagเสา','tagเสาไฟฟ้า','เลขเสา','รหัสเสา','เสา']),
+      cLa=col(['lat','latitude','ละติจูด','y']),
+      cLo=col(['lon','lng','long','longitude','ลองจิจูด','x']),
+      cS=col(['ขนาดเสา','ขนาด','size','polesize','ชนิดเสา','ประเภทเสา','poletype','type']),
+      cP=col(['พิกัด','latlon','latlng','coordinate','coordinates']);
+  if((cLa<0||cLo<0)&&cP<0) throw new Error('ไม่พบคอลัมน์ LAT / LON (หรือคอลัมน์ "พิกัด" แบบ lat,lon)');
+  var out=[], bad=0, num=function(v){ return typeof v==='number'?v:parseFloat(String(v==null?'':v).replace(/,/g,'').trim()); };
+  for(var j=hi+1;j<rows.length;j++){
+    var r=rows[j]||[], tag=String(r[cT]==null?'':r[cT]).trim().toUpperCase();
+    if(!tag) continue;
+    var la, lo;
+    if(cLa>=0&&cLo>=0){ la=num(r[cLa]); lo=num(r[cLo]); }
+    else { var m=String(r[cP]==null?'':r[cP]).match(/-?\d+(?:\.\d+)?/g)||[]; la=+m[0]; lo=+m[1]; }
+    if(!isFinite(la)||!isFinite(lo)||Math.abs(la)>90||Math.abs(lo)>180||(la===0&&lo===0)){ bad++; continue; }
+    out.push([tag,la,lo,cS<0||r[cS]==null?'':String(r[cS]).trim()]);
+  }
+  return {rows:out,bad:bad,hasSize:cS>=0};
+}
+function poleUpload(){
+  if(poleUp) return;
+  var inp=document.createElement('input'); inp.type='file'; inp.accept='.xlsx,.csv';
+  inp.onchange=function(){
+    var f=inp.files&&inp.files[0]; if(!f) return;
+    poleUp=true; renderKmlPanel(); toast('กำลังอ่านไฟล์ '+f.name+' …');
+    var isCsv=/\.csv$/i.test(f.name);
+    (isCsv?f.text().then(poleCsvRows_):f.arrayBuffer().then(rdReadXlsx_)).then(function(rows){
+      var p=poleParseRows_(rows);
+      if(!p.rows.length) throw new Error('ไม่พบแถวเสาที่มี TAG และพิกัดถูกต้องในไฟล์');
+      var have=Object.create(null); poles.forEach(function(x){ have[String(x.tag).toUpperCase()]=1; });
+      var nNew=p.rows.filter(function(r){ return !have[r[0]]; }).length;
+      if(!confirm('อัปโหลดข้อมูลเสาจากไฟล์ '+f.name+'\n'+p.rows.length.toLocaleString()+' แถว · เสาใหม่ประมาณ '+nNew.toLocaleString()+' · อัปเดตเสาเดิม '+(p.rows.length-nNew).toLocaleString()+
+        (p.bad?'\n(ข้ามแถวที่พิกัดไม่ถูกต้อง '+p.bad.toLocaleString()+' แถว)':'')+(p.hasSize?'':'\n(ไม่มีคอลัมน์ขนาดเสา — คงขนาดเดิมไว้)')+
+        '\n\nเสาที่ไม่อยู่ในไฟล์จะไม่ถูกลบ ทำต่อหรือไม่?')) throw new Error('ยกเลิก');
+      saveBegin(); var CH=5000, sum={n:0,added:0,updated:0,skipped:0}, i=0;
+      function next(){
+        if(i>=p.rows.length) return Promise.resolve();
+        var part=p.rows.slice(i,i+CH); i+=CH;
+        toast('กำลังบันทึกข้อมูลเสา '+Math.min(i,p.rows.length).toLocaleString()+' / '+p.rows.length.toLocaleString()+' …');
+        return gs('importPoles',[getCode(),f.name,part]).then(function(res){
+          ['n','added','updated','skipped'].forEach(function(k){ sum[k]+=Number(res&&res[k])||0; }); return next();
+        });
+      }
+      return next().then(function(){
+        saveEnd(true); poleUp=false;
+        toast('บันทึกข้อมูลเสาแล้ว: เพิ่มใหม่ '+sum.added.toLocaleString()+' · อัปเดต '+sum.updated.toLocaleString()+(sum.skipped+p.bad?' · ข้าม '+(sum.skipped+p.bad).toLocaleString():''));
+        loadPoles(); renderKmlPanel();
+      },function(e){ saveEnd(false); throw e; });
+    }).catch(function(e){
+      poleUp=false; renderKmlPanel();
+      var m=(e&&e.message)||String(e);
+      if(m!=='ยกเลิก') toast('อัปโหลดข้อมูลเสาไม่สำเร็จ: '+(/importPoles|not a function/.test(m)?'ฝั่งเซิร์ฟเวอร์ยังไม่รองรับ — ตรวจว่าได้ Deploy Edge Function pole-survey-api ฉบับล่าสุดแล้ว':m),true);
+    });
+  };
+  inp.click();
+}
 var panelOpen=false;
 function renderKmlPanel(){
   var p=$('kmlPanel');
   p.style.display=panelOpen?'block':'none';
   var h='<div class="layhead">เสาไฟฟ้า</div>'+
-    '<div class="kmlitem"><label><input type="checkbox" data-lp="poles"'+(showPoles?' checked':'')+'><i class="sw" style="background:#f2b705;border:2px solid #4b2a86"></i><span>แสดงหมุดเสา</span></label></div>'+
+    '<div class="kmlitem"><label><input type="checkbox" data-lp="poles"'+(showPoles?' checked':'')+'><i class="sw" style="background:#f2b705;border:2px solid #4b2a86"></i><span>เสาทั้งหมด ('+poles.length.toLocaleString()+')</span></label>'+
+    '<button type="button" class="danger" data-lp-poleup="1">'+(poleUp?'กำลังอัปโหลด…':'อัปโหลด Excel')+'</button></div>'+
+    '<div class="hint">อัปโหลด .xlsx / .csv ที่มีคอลัมน์ TAG, LAT, LON, ขนาดเสา เพื่อเพิ่มเสาใหม่และอัปเดตเสาที่ TAG ซ้ำ (ไม่ลบเสาเดิม)</div>'+
     '<div class="kmlitem"><label><input type="checkbox" data-lp="tags"'+(showTags?' checked':'')+'><span>แสดงชื่อ TAG เสาบนแผนที่</span></label></div>'+
     rdlPanelHtml()+
     '<div class="layhead">เส้นทางที่สำรวจแล้ว</div>'+
@@ -3402,7 +3483,7 @@ function renderKmlPanel(){
   }).join('');
   p.innerHTML=h;
 }
-$('kmlPanel').addEventListener('click',function(e){ if(e.target.dataset.lpRd){ rdlLoad(true); return; } if(e.target.dataset.lpRdup){ rdlUpload(); return; } if(e.target.dataset.lpReload){ survReloadAll(); } if(e.target.dataset.lpEdit){ editRouteOpen(); } });
+$('kmlPanel').addEventListener('click',function(e){ if(e.target.dataset.lpRd){ rdlLoad(true); return; } if(e.target.dataset.lpRdup){ rdlUpload(); return; } if(e.target.dataset.lpPoleup){ poleUpload(); return; } if(e.target.dataset.lpReload){ survReloadAll(); } if(e.target.dataset.lpEdit){ editRouteOpen(); } });
 $('kmlPanel').addEventListener('change',function(e){
   var lp=e.target.dataset.lp;
   if(lp==='poles'){ showPoles=e.target.checked; drawPoles(); return; }

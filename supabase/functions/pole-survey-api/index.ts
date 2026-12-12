@@ -135,6 +135,44 @@ async function getPolesPacked(db: any, haveVer: unknown) {
   return { ver, text };
 }
 
+/* นำเข้า/อัปเดตข้อมูลเสาจากไฟล์ Excel/CSV: rows = [[TAG, LAT, LON, ขนาดเสา], ...]
+   เพิ่มเสาใหม่และแก้พิกัด/ขนาดของเสาที่มี TAG ซ้ำ ไม่ลบเสาที่ไม่อยู่ในไฟล์
+   ช่องขนาดเสาว่าง = คงขนาดเดิมของเสานั้นไว้ */
+async function importPoles(db: any, rows: unknown) {
+  if (!Array.isArray(rows) || !rows.length) throw new Error("ไม่พบแถวข้อมูลเสาในไฟล์");
+  if (rows.length > 20000) throw new Error("ส่งข้อมูลครั้งละไม่เกิน 20,000 แถว");
+  const map = new Map<string, { tag: string; latitude: number; longitude: number; pole_type?: string }>();
+  let skipped = 0;
+  for (const r of rows) {
+    const a = Array.isArray(r) ? r : [];
+    const tag = String(a[0] ?? "").trim().toUpperCase();
+    const lat = Number(a[1]), lon = Number(a[2]);
+    if (!tag || tag.length > 60 || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180 || (lat === 0 && lon === 0)) { skipped++; continue; }
+    const size = String(a[3] ?? "").trim().slice(0, 40);
+    const row: any = { tag, latitude: lat, longitude: lon };
+    if (size) row.pole_type = size;
+    map.set(tag, row);
+  }
+  const list = [...map.values()];
+  if (!list.length) throw new Error("ไม่มีแถวที่ใช้ได้ (ต้องมี TAG, LAT, LON เป็นตัวเลข)");
+  let existing = 0;
+  for (let i = 0; i < list.length; i += 200) {
+    const { count, error } = await db.from("poles").select("tag", { count: "exact", head: true }).in("tag", list.slice(i, i + 200).map((x) => x.tag));
+    if (error) throw error;
+    existing += count ?? 0;
+  }
+  const now = new Date().toISOString();
+  const withSize = list.filter((x) => x.pole_type !== undefined).map((x) => ({ ...x, imported_at: now }));
+  const noSize = list.filter((x) => x.pole_type === undefined).map((x) => ({ ...x, imported_at: now }));
+  for (const group of [withSize, noSize]) {
+    for (let i = 0; i < group.length; i += 1000) {
+      const { error } = await db.from("poles").upsert(group.slice(i, i + 1000), { onConflict: "tag" });
+      if (error) throw error;
+    }
+  }
+  return { n: list.length, added: list.length - existing, updated: existing, skipped: skipped + (rows.length - skipped - list.length) };
+}
+
 /* ---------- รูปถ่าย ---------- */
 async function storePhoto(db: any, meta: any, b64: string) {
   meta = meta ?? {};
@@ -590,6 +628,7 @@ async function compat(db: any, method: string, args: any[]) {
   switch (method) {
     case "getPoles": return await listAllPoles(db);
     case "getPolesPacked": return await getPolesPacked(db, args[1]);
+    case "importPoles": return await importPoles(db, args[2]);
     case "getPolePhotos": return await getPolePhotos(db, String(args[1] ?? "").trim());
     case "getPolePhotoCounts": return await photoCounts(db, Array.isArray(args[1]) ? args[1].map(String) : []);
     case "uploadPolePhoto": return await storePhoto(db, args[1], String(args[2] ?? ""));
