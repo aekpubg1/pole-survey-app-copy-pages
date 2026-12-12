@@ -10,8 +10,12 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 
+<link rel="preconnect" href="https://unpkg.com" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://pejjgshrhimywsuaxjjm.supabase.co" crossorigin>
+<link rel="dns-prefetch" href="https://tile.openstreetmap.org">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700&family=Kanit:wght@300;400;600&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="https://unpkg.com/leaflet-editable@1.3.2/src/Leaflet.Editable.js" crossorigin="anonymous"></script>
 <script src="./config.js"></script>
@@ -761,15 +765,36 @@ function askCode(msg){
   var c=prompt(msg||'กรอกรหัสเข้าใช้งาน'); if(c===null) return false;
   setCode(c.trim()); return true;
 }
+/* โหลดเสาแบบ "แสดงสำเนาในเครื่องก่อน แล้วอัปเดตจากเซิร์ฟเวอร์ตามหลัง"
+   เปิดแอปครั้งถัดไปจะเห็นเสาทันที ไม่ต้องรอดาวน์โหลดรายการเสาทั้งหมดใหม่ */
+var polesShown=false;
+function samePoles(a,b){
+  if(!a||!b||a.length!==b.length) return false;
+  for(var i=0;i<a.length;i++){
+    var x=a[i], y=b[i];
+    if(x.tag!==y.tag||Number(x.lat)!==Number(y.lat)||Number(x.lon)!==Number(y.lon)||x.size!==y.size) return false;
+  }
+  return true;
+}
+function applyPoles(list){
+  list=list||[];
+  if(polesShown&&samePoles(poles,list)) return;
+  var first=!polesShown; polesShown=true;
+  poles=list; buildPoleSpatialIndex(); surv.idx=null; $('poleCount').textContent='เสา '+list.length.toLocaleString();
+  if(first&&list.length){ map.setCenter({lat:list[0].lat,lng:list[0].lon}); map.setZoom(17); }
+  drawPoles();
+  if(first||surv.since===0) loadSurveyed(); else survDraw();
+}
 function loadPoles(){
-  google.script.run.withSuccessHandler(function(list){
-    poles=list; buildPoleSpatialIndex(); surv.idx=null; $('poleCount').textContent='เสา '+list.length.toLocaleString();
-    if(list.length){ map.setCenter({lat:list[0].lat,lng:list[0].lon}); map.setZoom(17); }
-    drawPoles(); loadSurveyed();
-  }).withFailureHandler(function(err){
+  if(!polesShown&&window.PoleOfflineSync&&PoleOfflineSync.cached){
+    PoleOfflineSync.cached('getPoles',[getCode()]).then(function(list){
+      if(!polesShown&&Array.isArray(list)&&list.length) applyPoles(list);
+    }).catch(function(){});
+  }
+  google.script.run.withSuccessHandler(applyPoles).withFailureHandler(function(err){
     var m=(err&&err.message)||String(err);
     if(m.indexOf('รหัสเข้าใช้งาน')>-1){ if(askCode(getCode()?'รหัสไม่ถูกต้อง กรอกรหัสเข้าใช้งานอีกครั้ง':'กรอกรหัสเข้าใช้งาน')) loadPoles(); }
-    else toast('โหลดข้อมูลเสาไม่สำเร็จ: '+m,true);
+    else if(!polesShown) toast('โหลดข้อมูลเสาไม่สำเร็จ: '+m,true);
   }).getPoles(getCode());
 }
 
@@ -804,10 +829,12 @@ function poleSizeText(v){
   var s=String(v).trim(), n=Number(s);
   return isFinite(n)?(Math.round(n*10)/10).toString():s;
 }
+var poleTagIndex=new Map();
 function buildPoleSpatialIndex(){
-  poleGrid=Object.create(null);
+  poleGrid=Object.create(null); poleTagIndex=new Map();
   for(var i=0;i<poles.length;i++){
-    var p=poles[i];
+    var p=poles[i], tk=String(p.tag==null?'':p.tag).toUpperCase();
+    if(!poleTagIndex.has(tk)) poleTagIndex.set(tk,p);
     p._gridY=Math.floor(Number(p.lat)/POLE_GRID_STEP);
     p._gridX=Math.floor(Number(p.lon)/POLE_GRID_STEP);
     p._sizeLabel=poleSizeText(p.size);
@@ -879,23 +906,28 @@ function paintPoles(){
     ctx.lineTo(x+w,y+h-z); ctx.quadraticCurveTo(x+w,y+h,x+w-z,y+h); ctx.lineTo(x+z,y+h);
     ctx.quadraticCurveTo(x,y+h,x,y+h-z); ctx.lineTo(x,y+z); ctx.quadraticCurveTo(x,y,x+z,y); ctx.closePath();
   }
-  var poleW=13, poleH=13, fontSize=7.5;
+  var poleW=13, poleH=13, fontSize=7.5, labelQ=[];
+  /* ตั้งฟอนต์/การจัดวางครั้งเดียว และใช้ path เดียวทั้ง fill และ stroke เพื่อให้เลื่อนแผนที่ลื่นขึ้นเมื่อมีเสาหลายพันต้น */
+  ctx.font='700 '+fontSize+'px Arial,sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
   for(var j=0;j<near.length;j++){
     var q=near[j], pt=proj.fromLatLngToDivPixel(q._ll||new google.maps.LatLng(q.lat,q.lon));
     var x=pt.x-tl.x, y=pt.y-tl.y, rt=routeTagMap[q.tag], txt=q._sizeLabel||poleSizeText(q.size);
     var bx=Math.round(x-poleW/2), by=Math.round(y-poleH/2);
-    ctx.font='700 '+fontSize+'px Arial,sans-serif';
     ctx.fillStyle=rt==='sel'?'#9c27b0':(rt==='ex'?'#e53935':'#4CAF50'); rr(bx,by,poleW,poleH,2); ctx.fill();
-    ctx.lineWidth=1.1; ctx.strokeStyle=rt==='cur'?'#1565c0':(rt==='sel'?'#ffffff':(rt==='ex'?'#b71c1c':'#111111')); rr(bx,by,poleW,poleH,2); ctx.stroke();
-    ctx.fillStyle='#ffffff'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(txt,x,y+0.2);
+    ctx.lineWidth=1.1; ctx.strokeStyle=rt==='cur'?'#1565c0':(rt==='sel'?'#ffffff':(rt==='ex'?'#b71c1c':'#111111')); ctx.stroke();
+    ctx.fillStyle='#ffffff'; ctx.fillText(txt,x,y+0.2);
     if(rt==='cur'){
       ctx.fillStyle='#e53935'; ctx.strokeStyle='#ffffff'; ctx.lineWidth=1;
       ctx.beginPath(); ctx.moveTo(bx-2,by+poleH/2); ctx.lineTo(bx-8,by+poleH/2-4); ctx.lineTo(bx-8,by+poleH/2+4); ctx.closePath(); ctx.fill(); ctx.stroke();
     }
-    if(labels&&q.lat>=s0&&q.lat<=n0&&q.lon>=w0&&q.lon<=e0){
-      ctx.font='700 10px "Noto Sans Thai",sans-serif'; ctx.textAlign='center'; ctx.textBaseline='top';
-      ctx.lineWidth=3; ctx.strokeStyle='rgba(255,255,255,.95)'; ctx.strokeText(q.tag,x,y+mh/2+4);
-      ctx.fillStyle='#6b1fa1'; ctx.fillText(q.tag,x,y+mh/2+4);
+    if(labels&&q.lat>=s0&&q.lat<=n0&&q.lon>=w0&&q.lon<=e0) labelQ.push(q.tag,x,y);
+  }
+  if(labelQ.length){
+    ctx.font='700 10px "Noto Sans Thai",sans-serif'; ctx.textAlign='center'; ctx.textBaseline='top';
+    ctx.lineWidth=3; ctx.strokeStyle='rgba(255,255,255,.95)'; ctx.fillStyle='#6b1fa1';
+    for(var k=0;k<labelQ.length;k+=3){
+      ctx.strokeText(labelQ[k],labelQ[k+1],labelQ[k+2]+poleH/2+4);
+      ctx.fillText(labelQ[k],labelQ[k+1],labelQ[k+2]+poleH/2+4);
     }
   }
   drawnPoles=near;
@@ -947,7 +979,14 @@ function setPointSrc(lat,lon,src,nearest){
 function dist(a,b,c,d){var R=6371000,t=Math.PI/180,x=(c-a)*t,y=(d-b)*t*Math.cos((a+c)/2*t);return R*Math.sqrt(x*x+y*y)}
 function suggestNearest(lat,lon){
   var best=null,bd=1e9;
-  poles.forEach(function(p){var d=dist(lat,lon,p.lat,p.lon);if(d<bd){bd=d;best=p}});
+  /* ค้นใน 3x3 ช่องกริดรอบจุดก่อน ถ้าเจอเสาใกล้กว่าความกว้างหนึ่งช่อง ผลลัพธ์จะเท่ากับการไล่ทุกต้น */
+  var gy=Math.floor(lat/POLE_GRID_STEP), gx=Math.floor(lon/POLE_GRID_STEP);
+  for(var y=gy-1;y<=gy+1;y++) for(var x=gx-1;x<=gx+1;x++){
+    var bucket=poleGrid[y+':'+x]; if(!bucket) continue;
+    for(var j=0;j<bucket.length;j++){ var q=bucket[j], dq=dist(lat,lon,q.lat,q.lon); if(dq<bd){bd=dq;best=q;} }
+  }
+  var safe=POLE_GRID_STEP*111320*Math.cos(Math.abs(lat)*Math.PI/180)*0.95;
+  if(!(bd<=safe)) poles.forEach(function(p){var d=dist(lat,lon,p.lat,p.lon);if(d<bd){bd=d;best=p}});
   if(best&&bd<=30){ $('tag').value=best.tag; $('nearest').textContent='เสาใกล้สุด: '+best.tag+' (ห่าง '+Math.round(bd)+' ม.)'; }
   else { $('nearest').textContent = best ? 'เสาใกล้สุด '+best.tag+' ห่าง '+Math.round(bd)+' ม. — ไม่เลือกให้อัตโนมัติ' : ''; }
 }
@@ -958,8 +997,7 @@ var coordMode='tag', coordSrc='', lastManual=null, lastGpsFix=null;
 
 function poleByTag(t){
   t=String(t||'').trim().toUpperCase(); if(!t) return null;
-  for(var i=0;i<poles.length;i++){ if(poles[i].tag.toUpperCase()===t) return poles[i]; }
-  return null;
+  return poleTagIndex.get(t)||null;
 }
 function srcLabel(){ return coordSrc==='tag'?'TAG เสา':coordSrc==='gps'?'GPS อุปกรณ์':coordSrc==='manual'?'ปักหมุดเอง':''; }
 function defaultCoordText(){ return coordMode==='gps'?'กดปุ่ม GPS บนแผนที่เพื่อระบุพิกัด':'แตะแผนที่เพื่อปักหมุดตำแหน่งเสา'; }
@@ -1195,6 +1233,20 @@ function addKmlText(text,name){
   fitGroup(res.group);
   panelOpen=true; $('btnLayers').classList.add('on'); renderKmlPanel(); toast('นำเข้า '+name+' แล้ว ('+res.count+' รายการ)');
 }
+/* JSZip ใช้เฉพาะตอนนำเข้า KMZ จึงโหลดเมื่อจำเป็น ไม่ให้บล็อกการเปิดแอป */
+var jszipPromise=null;
+function ensureJSZip(){
+  if(window.JSZip) return Promise.resolve(window.JSZip);
+  if(jszipPromise) return jszipPromise;
+  jszipPromise=new Promise(function(res,rej){
+    var s=document.createElement('script');
+    s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; s.crossOrigin='anonymous';
+    s.onload=function(){ window.JSZip?res(window.JSZip):rej(new Error('JSZip')); };
+    s.onerror=function(){ jszipPromise=null; rej(new Error('JSZip')); };
+    document.head.appendChild(s);
+  });
+  return jszipPromise;
+}
 function bytesToText(buf){
   var t=new TextDecoder('utf-8').decode(buf);
   return t.charCodeAt(0)===0xFEFF?t.slice(1):t;
@@ -1205,8 +1257,10 @@ function importKml(file){
     try{
       var buf=r.result, u8=new Uint8Array(buf);
       if(u8[0]===0x50&&u8[1]===0x4B){ /* ไฟล์ zip = KMZ */
-        if(!window.JSZip) return toast('โหลดตัวอ่าน KMZ ไม่สำเร็จ ลองแตกไฟล์เป็น KML ก่อน',true);
-        JSZip.loadAsync(buf).then(function(zip){
+        ensureJSZip().then(function(JSZip){ return JSZip.loadAsync(buf); }, function(){
+          toast('โหลดตัวอ่าน KMZ ไม่สำเร็จ ลองแตกไฟล์เป็น KML ก่อน',true); return null;
+        }).then(function(zip){
+          if(!zip) return;
           var names=Object.keys(zip.files).filter(function(n){return /\.kml$/i.test(n)&&!zip.files[n].dir});
           if(!names.length) return toast('ไม่พบไฟล์ .kml ใน '+file.name,true);
           names.sort(function(a,b){return (/(^|\/)doc\.kml$/i.test(b)?1:0)-(/(^|\/)doc\.kml$/i.test(a)?1:0)});
@@ -1274,9 +1328,13 @@ function survSync(){
     surv.since=Math.max(1,((r&&r.t)||Date.now())-60000); /* เผื่อเวลา 60 วิ กันพลาดแถวที่เพิ่งเขียนเสร็จ */
     surv.t=new Date().toLocaleTimeString('th-TH');
     if(items.length&&!full){ histCache={}; }
-    if(items.length||full||panelOpen) renderKmlPanel();
-    if(editRouteModeOn&&$('editRoutePanel').style.display!=='none'&&!sed) editRouteRender();
-    if(uf.open&&uf.src==='saved') ufRender();
+    var changed=items.length||full;
+    if(changed||panelOpen) renderKmlPanel();
+    if(changed&&editRouteModeOn&&$('editRoutePanel').style.display!=='none'&&!sed) editRouteRender();
+    if(uf.open&&uf.src==='saved'){
+      if(changed) ufRender();
+      else { var ufc=$('ufCount'); if(ufc) ufc.textContent=(uf.all||[]).length+' สาย · ซิงก์ '+surv.t; }
+    }
     if(surv.again){ surv.again=false; survSync(); }
   }).catch(function(err){
     surv.busy=false; var m=(err&&err.message)||String(err);
@@ -5529,7 +5587,8 @@ function updateSummary(){
   var c=[]; if(cables.length) c.push('สาย '+cables.length);
   var cs=c.join(' · '); if($('sumCnt').textContent!==cs) $('sumCnt').textContent=cs;
   $('btnPole').classList.toggle('has',!!tag||!!(la&&lo));
-  if($('runPole')) $('runPole').textContent=tag?('เสาที่เลือก: '+tag):'แตะหมุดเสาบนแผนที่เพื่อเลือกเสาของจุดนี้';
+  var rp=$('runPole'), rpt=tag?('เสาที่เลือก: '+tag):'แตะหมุดเสาบนแผนที่เพื่อเลือกเสาของจุดนี้';
+  if(rp&&rp.textContent!==rpt) rp.textContent=rpt;
   runHistTick(tag);
   var q=photos.length?('รูป '+photos.length):'รูป';
   if($('qpCount').textContent!==q) $('qpCount').textContent=q;

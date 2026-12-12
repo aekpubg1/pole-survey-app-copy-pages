@@ -107,19 +107,24 @@
     if (!cachedReads.has(method)) return Promise.resolve(result);
     var key = keyFor(method, args);
     if (method === 'getSurveyedChanges' && result && Array.isArray(result.items)) {
+      /* ส่งเฉพาะรายการที่เปลี่ยน (ผลจากเซิร์ฟเวอร์) กลับให้แอป เพื่อไม่ให้วาดเส้นทางทั้งหมดใหม่ทุกรอบซิงก์
+         และไม่ต้องเขียนสำเนาทั้งชุดลง IndexedDB เมื่อไม่มีอะไรเปลี่ยน */
+      if (!result.items.length && Number(args && args[1]) > 0) return Promise.resolve(result);
       return dbGet('cache', key).then(function (old) {
         var map = Object.create(null);
         (old && old.value && old.value.items || []).forEach(function (it) { map[String(it.runId) + '|' + String(it.no)] = it; });
         result.items.forEach(function (it) { map[String(it.runId) + '|' + String(it.no)] = it; });
         var merged = { t: Math.max(Number(result.t) || 0, Number(old && old.value && old.value.t) || 0), items: Object.keys(map).map(function (k) { return map[k]; }) };
-        return dbPut('cache', { key: key, value: merged, savedAt: Date.now() }).then(function () { return merged; });
-      });
+        return dbPut('cache', { key: key, value: merged, savedAt: Date.now() }).then(function () { return result; });
+      }).catch(function () { return result; });
     }
     return dbPut('cache', { key: key, value: result, savedAt: Date.now() }).then(function () { return result; });
   }
   function offlineRead(method, args) {
     if (!cachedReads.has(method)) return Promise.reject(localError('ยังไม่มีอินเทอร์เน็ต และไม่มีสำเนาออฟไลน์ของ ' + method));
     if (method === 'getSurveyedChanges') return dbGet('cache', 'read:getSurveyedChanges:full').then(function (x) {
+      /* ออฟไลน์และแอปมีข้อมูลชุดเต็มแล้ว: สำเนาในเครื่องไม่เปลี่ยน จึงตอบว่าไม่มีรายการใหม่ */
+      if (x && x.value && Number(args && args[1]) > 0) return { t: Number(x.value.t) || Date.now(), items: [] };
       if (x && x.value) return x.value;
       return Promise.reject(localError('ยังไม่มีข้อมูลเส้นทางที่เคยซิงก์ไว้ในอุปกรณ์นี้'));
     });
@@ -334,7 +339,7 @@
   window.google.script = window.google.script || {};
   try { Object.defineProperty(window.google.script, 'run', { configurable: true, get: makeRunner }); }
   catch (_) { window.google.script.run = makeRunner(); }
-  window.PoleOfflineSync = { sync: syncQueue, status: updateStatus, queuedCount: queueCount };
+  window.PoleOfflineSync = { sync: syncQueue, status: updateStatus, queuedCount: queueCount, cached: offlineRead };
   window.addEventListener('online', function () { updateStatus().then(syncQueue); });
   window.addEventListener('offline', updateStatus);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && navigator.onLine) syncQueue(); });
