@@ -348,7 +348,7 @@ async function getCablesAtPole(db: any, tagInput: unknown, excludeRunId: unknown
   const variants = [...new Set([tag, String(tagInput ?? "").trim()])].filter(Boolean);
   const found: any[] = [];
   for (const v of variants) {
-    const { data, error } = await db.from("cable_summaries").select("*").neq("status", "ลบแล้ว").contains("tags_json", [v]).order("updated_at", { ascending: false }).limit(50);
+    const { data, error } = await db.from("cable_summaries").select("*").neq("status", "ลบแล้ว").contains("tags_json", JSON.stringify([v])).order("updated_at", { ascending: false }).limit(50);
     if (error) throw error;
     for (const r of data ?? []) if (!found.some((x) => x.run_id === r.run_id && x.line_no === r.line_no)) found.push(r);
   }
