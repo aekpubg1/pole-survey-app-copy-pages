@@ -1376,6 +1376,14 @@ function askCode(msg){
   var c=prompt(msg||'กรอกรหัสเข้าใช้งาน'); if(c===null) return false;
   setCode(c.trim()); return true;
 }
+/* ใช้งานทั่วไปไม่ต้องใช้รหัสแล้ว — ถามรหัสเฉพาะงานผู้ดูแล (อัปโหลด Excel เสา, อัปโหลด RD03/RD05, ลบสาย) */
+function adminCode(){
+  if(getCode()) return true;
+  var c=prompt('งานนี้ต้องใช้รหัสผู้ดูแล (อัปโหลด/ลบข้อมูล)\nกรอกรหัสเข้าใช้งาน');
+  if(c===null||!c.trim()) return false;
+  setCode(c.trim()); return true;
+}
+function adminCodeErr(m){ if(String(m||'').indexOf('รหัสเข้าใช้งาน')>-1){ setCode(''); return 'รหัสผู้ดูแลไม่ถูกต้อง ลองใหม่อีกครั้ง'; } return m; }
 /* ===== โหลดเสาแบบเร็ว: แสดงจากสำเนาในเครื่อง (IndexedDB) ทันที แล้วถามเซิร์ฟเวอร์ว่ามีเวอร์ชันใหม่ไหม ===== */
 var POLE_IDB='poleCacheDB', POLE_IDB_STORE='kv', POLE_IDB_KEY='poles', polesCentered=false;
 function poleIdb(mode,fn){
@@ -1780,6 +1788,7 @@ function rdParseReport_(rows,fileName){
 }
 function rdlUpload(){
   if(rdl.up) return;
+  if(!adminCode()) return;
   var inp=document.createElement('input'); inp.type='file'; inp.accept='.xlsx';
   inp.onchange=function(){
     var f=inp.files&&inp.files[0]; if(!f) return;
@@ -1803,7 +1812,7 @@ function rdlUpload(){
       },function(e){ if(svOn){ svOn=false; saveEnd(false); } throw e; });
     }).catch(function(e){
       rdl.up=false; renderKmlPanel();
-      var m=(e&&e.message)||String(e);
+      var m=adminCodeErr((e&&e.message)||String(e));
       if(m!=='ยกเลิก') toast('อัปโหลดไม่สำเร็จ: '+m,true);
     });
   };
@@ -2718,6 +2727,7 @@ function sedSave(){
 function sedDelete(){
   if(!sed||sed.busy) return; var it=sed.it, key=sed.key;
   if(!confirm('ลบสาย '+it.no+' ของเส้นทาง "'+it.runName+'" ?\n(แถวจะถูกเก็บในฐานข้อมูลด้วยสถานะ "ลบแล้ว" และหายจากแผนที่ทุกเครื่อง)')) return;
+  if(!adminCode()) return;
   sed.busy=true; sedRender();
   gs('deleteSurveyedCable',[getCode(),it.runId,it.no]).then(function(){
     delete surv.map[key]; histCache={}; sedClose(); toast('ลบสาย '+it.no+' แล้ว'); renderKmlPanel(); survSync();
@@ -3392,6 +3402,7 @@ function ufDelete(){
   }
   if(run&&!run.done&&run.id===it.runId) return toast('สายนี้อยู่ในรอบสำรวจที่กำลังทำ — ลบได้ที่การ์ดสายในแท็บสำรวจแนวสาย',true);
   if(!confirm('ลบสาย '+it.no+' ของเส้นทาง "'+(it.name||it.runName||'')+'" ?\n('+(it.startTag||'')+' → '+(ufEnded(it)?(it.endTag||''):'ยังไม่สิ้นสุด')+' · '+it.tags.length+' เสา)\nแถวจะถูกเก็บในฐานข้อมูลด้วยสถานะ "ลบแล้ว" และหายจากแผนที่ทุกเครื่อง')) return;
+  if(!adminCode()) return;
   var key=it.key, runId=it.runId, no=it.no;
   uf.busy=true; toast('กำลังลบสาย '+no+'…');
   gs('deleteSurveyedCable',[getCode(),runId,no]).then(function(){
@@ -3399,7 +3410,7 @@ function ufDelete(){
     uf.exp=''; uf.focus=''; ufClearHi(); infoWin.close(); ufRender(); renderKmlPanel(); survSync();
     toast('ลบสาย '+no+' แล้ว');
   }).catch(function(err){
-    uf.busy=false; var m=(err&&err.message)||String(err);
+    uf.busy=false; var m=adminCodeErr((err&&err.message)||String(err));
     if(/not a function|deleteSurveyedCable/i.test(m)) m='ฝั่งเซิร์ฟเวอร์ยังไม่มีฟังก์ชันลบ — ตรวจว่าได้ Deploy Edge Function pole-survey-api ฉบับล่าสุดแล้ว';
     toast('ลบไม่สำเร็จ: '+m,true);
   });
@@ -3486,6 +3497,7 @@ function poleParseRows_(rows){
 }
 function poleUpload(){
   if(poleUp) return;
+  if(!adminCode()) return;
   var inp=document.createElement('input'); inp.type='file'; inp.accept='.xlsx,.csv';
   inp.onchange=function(){
     var f=inp.files&&inp.files[0]; if(!f) return;
@@ -3515,7 +3527,7 @@ function poleUpload(){
       },function(e){ saveEnd(false); throw e; });
     }).catch(function(e){
       poleUp=false; renderKmlPanel();
-      var m=(e&&e.message)||String(e);
+      var m=adminCodeErr((e&&e.message)||String(e));
       if(m!=='ยกเลิก') toast('อัปโหลดข้อมูลเสาไม่สำเร็จ: '+(/importPoles|not a function/.test(m)?'ฝั่งเซิร์ฟเวอร์ยังไม่รองรับ — ตรวจว่าได้ Deploy Edge Function pole-survey-api ฉบับล่าสุดแล้ว':m),true);
     });
   };
