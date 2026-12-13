@@ -385,7 +385,27 @@
   #loginGate{position:fixed;inset:0;z-index:5000;display:none;align-items:center;justify-content:center;padding:20px;background:radial-gradient(120% 90% at 0% 0%,#6a3fb0 0%,#3f2275 45%,#251049 100%);font-family:'Noto Sans Thai',system-ui,sans-serif}
   body.locked #loginGate{display:flex}
   .lg-card{width:min(420px,100%);background:#fff;border-radius:28px;padding:30px 24px 22px;box-shadow:0 24px 60px rgba(15,4,40,.45);text-align:center}
-  .lg-logo{width:64px;height:64px;border-radius:16px;display:block;margin:0 auto 10px;object-fit:cover;background:var(--brand)}
+  .lg-logo{width:104px;height:104px;margin:0 auto 12px;filter:drop-shadow(0 8px 16px rgba(60,25,120,.35))}
+  .lg-logo svg{display:block}
+  .lg-climb{animation:lgClimb 2.6s ease-in-out infinite}
+  .lg-armA{transform-origin:79px 59px;animation:lgArmA 1.3s ease-in-out infinite alternate}
+  .lg-armB{transform-origin:79px 59px;animation:lgArmB 1.3s ease-in-out infinite alternate}
+  .lg-legA{transform-origin:81px 74px;animation:lgLegA 1.3s ease-in-out infinite alternate}
+  .lg-legB{transform-origin:81px 74px;animation:lgLegB 1.3s ease-in-out infinite alternate}
+  .lg-spark{fill:#fff27a;animation:lgSpark 1.6s ease-in-out infinite}
+  .lg-star{fill:#fff;opacity:.3;animation:lgStar 3s ease-in-out infinite}
+  .lg-star.s2{animation-delay:1s}.lg-star.s3{animation-delay:2s}
+  .lg-hex{animation:lgHex 3s ease-in-out infinite}
+  @keyframes lgClimb{0%,100%{transform:translateY(5px)}50%{transform:translateY(-5px)}}
+  @keyframes lgArmA{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+  @keyframes lgArmB{from{transform:rotate(14deg)}to{transform:rotate(-14deg)}}
+  @keyframes lgLegA{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
+  @keyframes lgLegB{from{transform:rotate(9deg)}to{transform:rotate(-9deg)}}
+  @keyframes lgSpark{0%,100%{opacity:0;transform:scale(.4)}45%{opacity:1;transform:scale(1)}60%{opacity:.2}}
+  @keyframes lgStar{0%,100%{opacity:.15}50%{opacity:.9}}
+  @keyframes lgHex{0%,100%{filter:drop-shadow(0 0 1px #5cf08a)}50%{filter:drop-shadow(0 0 4px #36e3ff)}}
+  .lg-spark{transform-box:fill-box;transform-origin:center}
+  @media (prefers-reduced-motion:reduce){.lg-logo *{animation:none!important}}
   .lg-card h2{margin:0;font-family:'Kanit','Noto Sans Thai',sans-serif;font-size:27px;font-weight:600;color:var(--ink)}
   .lg-sub{margin:4px 0 22px;color:var(--muted);font-size:15px}
   .lg-card label{display:block;text-align:left;font-weight:700;color:#4a4560;font-size:15px;margin:0 0 7px 2px}
@@ -405,7 +425,39 @@
 <body data-tab="info">
 <div id="loginGate" role="dialog" aria-modal="true" aria-labelledby="lgTitle">
   <form class="lg-card" id="lgForm" autocomplete="off">
-    <img class="lg-logo" id="lgLogo" alt="">
+    <div class="lg-logo" aria-hidden="true"><svg viewBox="0 0 128 128" width="100%" height="100%">
+      <defs>
+        <linearGradient id="lgBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5a33a0"/><stop offset="1" stop-color="#2c1563"/></linearGradient>
+        <linearGradient id="lgSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2366"/><stop offset="1" stop-color="#141033"/></linearGradient>
+        <linearGradient id="lgHex" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#36e3ff"/><stop offset=".5" stop-color="#5cf08a"/><stop offset="1" stop-color="#ffe14d"/></linearGradient>
+        <linearGradient id="lgPole" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7c8496"/><stop offset=".45" stop-color="#d4d9e4"/><stop offset="1" stop-color="#6b7285"/></linearGradient>
+        <clipPath id="lgClip"><polygon points="64,16 105.6,40 105.6,88 64,112 22.4,88 22.4,40"/></clipPath>
+      </defs>
+      <rect x="2" y="2" width="124" height="124" rx="28" fill="url(#lgBg)"/>
+      <g clip-path="url(#lgClip)">
+        <rect x="0" y="0" width="128" height="128" fill="url(#lgSky)"/>
+        <circle class="lg-star" cx="38" cy="58" r="1"/><circle class="lg-star s2" cx="92" cy="100" r="1"/><circle class="lg-star s3" cx="40" cy="96" r=".9"/>
+        <path d="M0,36 Q32,44 64,36 T128,36 M0,48 Q32,55 64,47 T128,48" fill="none" stroke="#c9d3ea" stroke-width="1" opacity=".55"/>
+        <circle class="lg-spark" cx="96" cy="39" r="2.2"/>
+        <rect x="32" y="33" width="64" height="4.5" rx="1" fill="#8a6a4a"/>
+        <rect x="40" y="45" width="48" height="4" rx="1" fill="#7a5d40"/>
+        <g fill="#e9eef7"><rect x="35" y="28" width="3" height="5" rx="1"/><rect x="90" y="28" width="3" height="5" rx="1"/><rect x="44" y="41" width="3" height="4" rx="1"/><rect x="81" y="41" width="3" height="4" rx="1"/></g>
+        <g transform="translate(66 74) scale(1.28) translate(-66 -74)"><g class="lg-climb"><path d="M53,73 A14,3.6 0 0 1 82,73" fill="none" stroke="#1d1d26" stroke-width="1.8"/></g></g>
+        <rect x="57" y="12" width="12" height="104" fill="url(#lgPole)"/>
+        <g transform="translate(66 74) scale(1.28) translate(-66 -74)"><g class="lg-climb">
+          <g class="lg-legB"><polyline points="81,74 86,86 70,97" fill="none" stroke="#24356e" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="70" cy="97" r="2.6" fill="#1a1a1a"/></g>
+          <g class="lg-armB"><polyline points="79,59 75,67 69,66" fill="none" stroke="#ff9f1a" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="69" cy="66" r="2.2" fill="#3b3b3b"/></g>
+          <line x1="79.5" y1="58" x2="81.5" y2="74" stroke="#ff9f1a" stroke-width="8" stroke-linecap="round"/>
+          <line x1="76.5" y1="65" x2="84.5" y2="64" stroke="#fff6c8" stroke-width="1.4"/>
+          <path d="M53,73 A14,3.6 0 0 0 82,73" fill="none" stroke="#1d1d26" stroke-width="1.8"/>
+          <g class="lg-legA"><polyline points="81,74 91,81 70,86" fill="none" stroke="#2d4285" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="70" cy="86" r="2.6" fill="#1a1a1a"/></g>
+          <circle cx="79" cy="51" r="4.6" fill="#e9b48a"/>
+          <path d="M73.6,50.5 a5.4,5.4 0 0 1 10.8,0 z" fill="#ffd43b"/><line x1="72.6" y1="50.6" x2="85.6" y2="50.6" stroke="#e0a800" stroke-width="1.4" stroke-linecap="round"/>
+          <g class="lg-armA"><polyline points="79,59 73,53 68,48" fill="none" stroke="#ff9f1a" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="68" cy="48" r="2.2" fill="#3b3b3b"/></g>
+        </g></g>
+      </g>
+      <polygon class="lg-hex" points="64,16 105.6,40 105.6,88 64,112 22.4,88 22.4,40" fill="none" stroke="url(#lgHex)" stroke-width="4" stroke-linejoin="round"/>
+    </svg></div>
     <h2 id="lgTitle">สำรวจสายสื่อสารบนเสา</h2>
     <div class="lg-sub">กฟภ. · ระบบสำรวจแนวสายสื่อสาร</div>
     <label for="lgCode">รหัสเข้าใช้งาน</label>
@@ -1443,7 +1495,6 @@ function loginSubmit(ev){
   });
 }
 (function loginInit(){
-  var logo=document.querySelector('header img.logo'); if(logo) $('lgLogo').src=logo.src;
   $('lgForm').addEventListener('submit',loginSubmit);
   $('roleChip').addEventListener('click',doLogout);
   if(!getCode()){ showLogin(''); return; }
