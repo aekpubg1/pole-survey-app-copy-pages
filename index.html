@@ -381,9 +381,41 @@
     header .pill{max-width:76px;font-size:9px}
   }
 
+  /* ===== หน้าเข้าสู่ระบบ ===== */
+  #loginGate{position:fixed;inset:0;z-index:5000;display:none;align-items:center;justify-content:center;padding:20px;background:radial-gradient(120% 90% at 0% 0%,#6a3fb0 0%,#3f2275 45%,#251049 100%);font-family:'Noto Sans Thai',system-ui,sans-serif}
+  body.locked #loginGate{display:flex}
+  .lg-card{width:min(420px,100%);background:#fff;border-radius:28px;padding:30px 24px 22px;box-shadow:0 24px 60px rgba(15,4,40,.45);text-align:center}
+  .lg-logo{width:64px;height:64px;border-radius:16px;display:block;margin:0 auto 10px;object-fit:cover;background:var(--brand)}
+  .lg-card h2{margin:0;font-family:'Kanit','Noto Sans Thai',sans-serif;font-size:27px;font-weight:600;color:var(--ink)}
+  .lg-sub{margin:4px 0 22px;color:var(--muted);font-size:15px}
+  .lg-card label{display:block;text-align:left;font-weight:700;color:#4a4560;font-size:15px;margin:0 0 7px 2px}
+  #lgCode{width:100%;height:58px;border:2px solid #7b55b8;border-radius:16px;text-align:center;font-size:22px;letter-spacing:6px;color:var(--ink);outline:none;font-family:inherit;background:#fff}
+  #lgCode::placeholder{letter-spacing:0;color:#8c879c;font-size:19px}
+  #lgCode:focus{border-color:var(--brand);box-shadow:0 0 0 4px rgba(75,42,134,.15)}
+  #lgBtn{width:100%;height:56px;margin-top:16px;border:0;border-radius:16px;background:#5a3291;color:#fff;font-size:20px;font-weight:700;font-family:inherit;cursor:pointer}
+  #lgBtn:disabled{opacity:.6;cursor:wait}
+  #lgErr{min-height:20px;margin:10px 0 0;color:var(--bad);font-size:14px;font-weight:500}
+  .lg-roles{margin-top:6px;padding:11px 12px;border:2px solid #ddd3ef;border-radius:14px;background:#f4f0fb;color:#4a3a6a;font-size:13px;text-align:left;line-height:1.6}
+  .lg-roles b{color:#3a1f6a}
+  .lg-note{margin:12px 0 0;color:#8c879c;font-size:12.5px}
+  #roleChip{border:0;cursor:pointer;font-family:inherit;background:#fff;color:#3a1f6a}
+  #roleChip.user{background:#c8f0d6;color:#0f5a2c}
 </style>
 </head>
 <body data-tab="info">
+<div id="loginGate" role="dialog" aria-modal="true" aria-labelledby="lgTitle">
+  <form class="lg-card" id="lgForm" autocomplete="off">
+    <img class="lg-logo" id="lgLogo" alt="">
+    <h2 id="lgTitle">สำรวจสายสื่อสารบนเสา</h2>
+    <div class="lg-sub">กฟภ. · ระบบสำรวจแนวสายสื่อสาร</div>
+    <label for="lgCode">รหัสเข้าใช้งาน</label>
+    <input id="lgCode" type="password" inputmode="numeric" maxlength="20" placeholder="รหัส 6 หลัก" autocomplete="off">
+    <button id="lgBtn" type="submit">เข้าสู่ระบบ</button>
+    <div id="lgErr" role="alert"></div>
+    <div class="lg-roles"><b>แอดมิน</b> — ใช้งานได้ทุกอย่าง<br><b>ผู้ทดลองใช้</b> — ดูแผนที่ สำรวจ และบันทึกได้ แต่อัปโหลดข้อมูลเสา/RD และลบสายไม่ได้</div>
+    <div class="lg-note">ใช้ได้เฉพาะผู้ที่ได้รับรหัส · ติดต่อแอดมินเพื่อขอรหัส</div>
+  </form>
+</div>
 <div id="app">
 <div id="syncStatus" role="status" aria-live="polite"><span id="syncStatusText"></span><button id="syncPendingBtn" type="button">ซิงก์</button></div>
 <header>
@@ -391,6 +423,7 @@
   <div class="brand"><h1>สำรวจสายสื่อสารบนเสา</h1><div class="dev">Developed by Suphakon Pombanta_PEA CNT</div></div>
   <button type="button" class="onl" id="onlineChip" title="อุปกรณ์ที่เปิดแอปอยู่ตอนนี้" aria-haspopup="true"><i></i><span>…</span></button>
   <span class="pill" id="poleCount">เสา 0</span>
+  <button type="button" class="pill" id="roleChip" title="ออกจากระบบ" hidden></button>
 </header>
 <div id="onlinePop" role="dialog" aria-label="อุปกรณ์ที่ออนไลน์" hidden></div>
 
@@ -1372,19 +1405,61 @@ window.initMap=function(){
 
 function getCode(){ try{return localStorage.getItem('accessCode')||''}catch(e){return ''} }
 function setCode(c){ try{localStorage.setItem('accessCode',c)}catch(e){} }
-function askCode(msg){
-  var c=prompt(msg||'กรอกรหัสเข้าใช้งาน'); if(c===null) return false;
-  setCode(c.trim()); return true;
+/* ===== เข้าสู่ระบบ: รหัส 2 ระดับ (admin / user) — เซิร์ฟเวอร์เป็นผู้ตัดสินสิทธิ์จริง ===== */
+function getRole(){ try{return localStorage.getItem('accessRole')||''}catch(e){return ''} }
+function setRole(r){ try{ if(r) localStorage.setItem('accessRole',r); else localStorage.removeItem('accessRole'); }catch(e){} }
+function showLogin(msg){
+  document.body.classList.add('locked');
+  $('lgErr').textContent=msg||''; $('lgCode').value='';
+  setTimeout(function(){ try{$('lgCode').focus()}catch(e){} },60);
 }
-/* ทุกคำสั่งต้องใช้รหัสเข้าใช้งาน (แอปถามเมื่อเปิดครั้งแรก) — กันกรณีไม่มีรหัสในเครื่อง: ถามก่อนอัปโหลด/ลบ */
+function askCode(msg){
+  showLogin(getCode()?'รหัสไม่ถูกต้องหรือถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่':'');
+  return false;
+}
+function roleChipShow(){
+  var c=$('roleChip'), r=getRole(); if(!c) return;
+  if(!getCode()||!r){ c.hidden=true; return; }
+  c.hidden=false; c.className='pill'+(r==='admin'?'':' user');
+  c.textContent=r==='admin'?'แอดมิน':'ทดลองใช้';
+}
+function doLogout(){
+  if(!confirm('ออกจากระบบ?\nเครื่องนี้จะต้องกรอกรหัสใหม่เมื่อใช้งานครั้งถัดไป')) return;
+  setCode(''); setRole(''); roleChipShow(); showLogin('');
+}
+function loginSubmit(ev){
+  if(ev) ev.preventDefault();
+  var code=$('lgCode').value.trim(), btn=$('lgBtn');
+  if(!code){ $('lgErr').textContent='กรุณากรอกรหัสเข้าใช้งาน'; return; }
+  btn.disabled=true; btn.textContent='กำลังตรวจสอบ…'; $('lgErr').textContent='';
+  gs('checkCode',[code]).then(function(r){
+    setCode(code); setRole(r&&r.role||'user');
+    location.reload();
+  }).catch(function(err){
+    var m=(err&&err.message)||String(err);
+    btn.disabled=false; btn.textContent='เข้าสู่ระบบ';
+    $('lgErr').textContent=m.indexOf('รหัสเข้าใช้งาน')>-1?'รหัสไม่ถูกต้อง ลองใหม่อีกครั้ง':(!navigator.onLine||!err.remote)?'ต้องเชื่อมต่ออินเทอร์เน็ตเพื่อเข้าสู่ระบบ':'เข้าสู่ระบบไม่สำเร็จ: '+m;
+    $('lgCode').select();
+  });
+}
+(function loginInit(){
+  var logo=document.querySelector('header img.logo'); if(logo) $('lgLogo').src=logo.src;
+  $('lgForm').addEventListener('submit',loginSubmit);
+  $('roleChip').addEventListener('click',doLogout);
+  if(!getCode()){ showLogin(''); return; }
+  roleChipShow();
+  /* ตรวจรหัสที่จำไว้กับเซิร์ฟเวอร์ (อัปเดตสิทธิ์ / เด้งออกถ้ารหัสถูกเปลี่ยน) — ออฟไลน์ใช้ค่าที่จำไว้ */
+  if(navigator.onLine) gs('checkCode',[getCode()]).then(function(r){ setRole(r&&r.role||'user'); roleChipShow(); })
+    .catch(function(err){ var m=(err&&err.message)||String(err); if(m.indexOf('รหัสเข้าใช้งาน')>-1){ setCode(''); setRole(''); roleChipShow(); showLogin('รหัสไม่ถูกต้องหรือถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่'); } });
+})();
+/* งานอัปโหลดข้อมูลเสา / RD03-RD05 / ลบสาย ใช้ได้เฉพาะแอดมิน */
 var ADMIN_CODE_ON=true;
 function adminCode(){
-  if(!ADMIN_CODE_ON||getCode()) return true;
-  var c=prompt('งานนี้ต้องใช้รหัสผู้ดูแล (อัปโหลด/ลบข้อมูล)\nกรอกรหัสเข้าใช้งาน');
-  if(c===null||!c.trim()) return false;
-  setCode(c.trim()); return true;
+  if(!getCode()){ showLogin(''); return false; }
+  if(ADMIN_CODE_ON&&getRole()==='user'){ toast('งานนี้ใช้ได้เฉพาะแอดมิน (อัปโหลด/ลบข้อมูล) — รหัสทดลองใช้ทำไม่ได้',true); return false; }
+  return true;
 }
-function adminCodeErr(m){ if(String(m||'').indexOf('รหัสเข้าใช้งาน')>-1){ setCode(''); return 'รหัสผู้ดูแลไม่ถูกต้อง ลองใหม่อีกครั้ง'; } return m; }
+function adminCodeErr(m){ m=String(m||''); if(m.indexOf('สิทธิ์ไม่พอ')===0){ setRole('user'); roleChipShow(); return 'งานนี้ใช้ได้เฉพาะแอดมิน'; } if(m.indexOf('รหัสเข้าใช้งาน')>-1){ askCode(); return 'รหัสไม่ถูกต้อง กรุณาเข้าสู่ระบบใหม่'; } return m; }
 /* ===== โหลดเสาแบบเร็ว: แสดงจากสำเนาในเครื่อง (IndexedDB) ทันที แล้วถามเซิร์ฟเวอร์ว่ามีเวอร์ชันใหม่ไหม ===== */
 var POLE_IDB='poleCacheDB', POLE_IDB_STORE='kv', POLE_IDB_KEY='poles', polesCentered=false;
 function poleIdb(mode,fn){

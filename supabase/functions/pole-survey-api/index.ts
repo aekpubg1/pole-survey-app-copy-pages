@@ -3,7 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 /*
  * pole-survey-api — API ของหน้าเว็บสำรวจสายสื่อสาร (GitHub Pages) บน Supabase
  * รูปแบบคำขอ: POST { method, args } เหมือน google.script.run ของ Apps Script
- * v8: กลับมาตรวจรหัสทุกคำสั่ง (v6 ตรวจเฉพาะอัปโหลด/ลบ, v7 ไม่ใช้รหัส)
+ * v9: หน้า login + รหัส 2 ระดับ (แอดมิน / ผู้ทดลองใช้) — checkCode คืน { role }
  * v2: รองรับคำสั่งของหน้าเว็บ Apps Script v97 (getPolesPacked, RD03/RD05, heartbeat,
  *     งานค้างแยกตามเครื่อง, undoCableStop) และยังรองรับหน้าเว็บรุ่นก่อน
  */
@@ -55,17 +55,26 @@ function suppliedCode(method: string, args: any[]) {
   if (["saveSurvey", "saveCableStop", "updateSurveyedCable", "undoCableStop"].includes(method)) return String(args[0]?.code ?? "");
   return String(args[0] ?? "");
 }
-/* v8: ทุกคำสั่งต้องใช้รหัสเข้าใช้งาน (เหมือนก่อน v6) */
+/* v9: ทุกคำสั่งต้องใช้รหัส — มี 2 ระดับ
+   admin = app_settings.access_code_sha256 (ใช้ได้ทุกอย่าง)
+   user  = app_settings.user_code_sha256   (ผู้ทดลองใช้: ห้ามอัปโหลดเสา/RD และห้ามลบสาย) */
+const ADMIN_ONLY = new Set<string>(["importPoles", "importRdData", "deleteSurveyedCable"]);
+async function settingHash(db: any, key: string) {
+  const { data, error } = await db.from("app_settings").select("value").eq("key", key).maybeSingle();
+  if (error) throw error;
+  return String(data?.value ?? "").trim().toLowerCase();
+}
 async function authorize(db: any, method: string, args: any[]) {
-  let expected = Deno.env.get("POLE_APP_ACCESS_CODE_SHA256")?.trim().toLowerCase() || "";
-  if (!expected) {
-    const { data, error } = await db.from("app_settings").select("value").eq("key", "access_code_sha256").maybeSingle();
-    if (error) throw error;
-    expected = String(data?.value ?? "").trim().toLowerCase();
-  }
-  if (!expected) throw new Error("ยังไม่ได้ตั้งค่ารหัสเข้าใช้งานของโปรเจกต์ Supabase ใหม่");
-  const supplied = suppliedCode(method, args);
-  if (!supplied || await sha256(supplied) !== expected) throw new Error("รหัสเข้าใช้งานไม่ถูกต้อง");
+  const adminHash = Deno.env.get("POLE_APP_ACCESS_CODE_SHA256")?.trim().toLowerCase() || await settingHash(db, "access_code_sha256");
+  if (!adminHash) throw new Error("ยังไม่ได้ตั้งค่ารหัสเข้าใช้งานของโปรเจกต์ Supabase ใหม่");
+  const supplied = suppliedCode(method, args).trim();
+  if (!supplied) throw new Error("รหัสเข้าใช้งานไม่ถูกต้อง");
+  const h = await sha256(supplied);
+  if (h === adminHash) return "admin";
+  const userHash = await settingHash(db, "user_code_sha256");
+  if (!userHash || h !== userHash) throw new Error("รหัสเข้าใช้งานไม่ถูกต้อง");
+  if (ADMIN_ONLY.has(method)) throw new Error("สิทธิ์ไม่พอ: งานนี้ใช้ได้เฉพาะรหัสแอดมิน");
+  return "user";
 }
 function normalizeOwner(value: unknown) {
   return String(value ?? "").trim().replace(/\s+\((?=[A-Za-z0-9])/g, "(").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")");
@@ -668,8 +677,9 @@ async function reverseGeocode(db: any, latInput: unknown, lonInput: unknown) {
 }
 
 async function compat(db: any, method: string, args: any[]) {
-  await authorize(db, method, args);
+  const role = await authorize(db, method, args);
   switch (method) {
+    case "checkCode": return { role };
     case "getPoles": return await listAllPoles(db);
     case "getPolesPacked": return await getPolesPacked(db, args[1]);
     case "importPoles": return await importPoles(db, args[2]);
@@ -733,7 +743,7 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, result });
     } catch (e) {
       const msg = errorMessage(e);
-      const status = msg.includes("รหัสเข้าใช้งาน") ? 401 : 400;
+      const status = msg.includes("รหัสเข้าใช้งาน") ? 401 : msg.startsWith("สิทธิ์ไม่พอ") ? 403 : 400;
       return json({ ok: false, error: msg }, status);
     }
   } catch (e) {
