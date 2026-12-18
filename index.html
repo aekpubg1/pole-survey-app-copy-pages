@@ -34,8 +34,8 @@
   #map{position:absolute;top:calc(var(--hdr) + env(safe-area-inset-top,0px));left:0;right:0;bottom:var(--sheetH,110px);background:#e8e4f2}
 
   /* ปุ่มลอยบนแผนที่ */
-  .fabs{position:absolute;top:calc(var(--hdr) + env(safe-area-inset-top,0px) + 8px);right:8px;display:flex;flex-direction:column;gap:8px;z-index:1000}
-  .fab{width:42px;height:42px;padding:0;border-radius:10px;background:#fff;color:var(--brand);border:1px solid rgba(0,0,0,.18);box-shadow:0 1px 5px rgba(0,0,0,.3);display:grid;place-items:center}
+  .fabs{position:absolute;top:calc(var(--hdr) + env(safe-area-inset-top,0px) + 8px);right:8px;display:flex;flex-direction:column;gap:var(--fabGap,8px);z-index:1000}
+  .fab{width:var(--fabSz,42px);height:var(--fabSz,42px);padding:0;border-radius:10px;background:#fff;color:var(--brand);border:1px solid rgba(0,0,0,.18);box-shadow:0 1px 5px rgba(0,0,0,.3);display:grid;place-items:center}
   .fab svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .fab .edit-route-icon{display:block;width:29px;height:29px;max-width:100%;max-height:100%;object-fit:contain;pointer-events:none}
   .fab.on{background:var(--brand);color:#fff}
@@ -188,7 +188,7 @@
     #sheetBody{padding:4px 10px 8px}
     .bar{gap:6px;padding:6px 10px calc(8px + env(safe-area-inset-bottom,0px))}
     .bar button{padding:8px 10px;font-size:14px}
-    .fab{width:38px;height:38px}
+    .fab{width:var(--fabSz,38px);height:var(--fabSz,38px)}
     .fabs,.fab{z-index:1000}
     .chip{left:58px;right:60px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .kmlpanel{right:54px;width:calc(100% - 64px);max-height:45dvh}
@@ -1374,17 +1374,26 @@ window.gm_authFailure=function(){
   document.head.appendChild(sc);
 })();
 
-/* ปุ่มควบคุมกล้อง (ลูกศร 4 ทิศ) อยู่มุมขวาล่าง — ถ้าแถบปุ่มลอยด้านขวายาวลงมาทับ (จอเตี้ย / แผ่นข้อมูลเปิด) ย้ายไปมุมซ้ายล่าง */
+/* ปุ่มควบคุมกล้อง (ลูกศร 4 ทิศ) อยู่มุมขวาล่างใต้แถบปุ่มลอย — จอเตี้ย / แผ่นข้อมูลเปิด: ย่อปุ่มในแถบให้พอดีเหนือปุ่มกล้อง
+   ถ้าย่อจนเล็กสุด (30px) แล้วยังไม่พอ ค่อยย้ายปุ่มกล้องไปมุมซ้ายล่าง */
 var camPos='';
 function camFit(){
-  if(!map||!window.google) return;
-  var fb=document.querySelector('.fabs'), m=$('map'); if(!fb||!m) return;
-  var mr=m.getBoundingClientRect(), low=0;
-  fb.querySelectorAll('.fab').forEach(function(b){ if(b.offsetParent) low=Math.max(low,b.getBoundingClientRect().bottom); });
-  if(!low) return;
-  var need=isDock()?190:70; /* โหมดแผ่นข้อมูลซ้าย: ปุ่มซูม+คนเดิน Street View ซ้อนอยู่เหนือปุ่มกล้องด้วย */
-  var pos=(low+8>mr.bottom-need)?'LEFT_BOTTOM':'RIGHT_BOTTOM';
-  if(pos===camPos) return;
+  var fb=document.querySelector('.fabs'), m=$('map'), root=document.documentElement; if(!fb||!m) return;
+  var kids=[].filter.call(fb.children,function(e){ return e.offsetParent!==null; });
+  var fabs=kids.filter(function(e){ return e.classList.contains('fab'); }); if(!fabs.length) return;
+  var extra=0; kids.forEach(function(e){ if(!e.classList.contains('fab')) extra+=e.offsetHeight; });
+  var natSz=innerWidth<760?38:42, natGap=8, n=fabs.length, gaps=kids.length-1;
+  var need=isDock()?190:70; /* ที่ว่างเหนือขอบล่างแผนที่สำหรับปุ่มกล้อง (+ซูม/Street View ในโหมดแผ่นข้อมูลซ้าย) */
+  var avail=m.getBoundingClientRect().bottom-need-fb.getBoundingClientRect().top-8-extra;
+  var sz=natSz, gap=natGap, pos='RIGHT_BOTTOM';
+  if(n*natSz+gaps*natGap>avail){
+    gap=Math.max(4,Math.floor(natGap*avail/(n*natSz+gaps*natGap)));
+    sz=Math.floor((avail-gaps*gap)/n);
+    if(sz<30){ sz=30; gap=4; pos='LEFT_BOTTOM'; }
+  }
+  if(sz===natSz){ root.style.removeProperty('--fabSz'); root.style.removeProperty('--fabGap'); }
+  else { root.style.setProperty('--fabSz',sz+'px'); root.style.setProperty('--fabGap',gap+'px'); }
+  if(!map||!window.google||pos===camPos) return;
   camPos=pos; map.setOptions({cameraControlOptions:{position:google.maps.ControlPosition[pos]}});
 }
 window.initMap=function(){
@@ -1399,7 +1408,7 @@ window.initMap=function(){
   });
   infoWin=new google.maps.InfoWindow();
   camFit();
-  if(window.ResizeObserver) new ResizeObserver(camFit).observe($('map'));
+  if(window.ResizeObserver){ var camRO=new ResizeObserver(camFit); camRO.observe($('map')); camRO.observe(document.querySelector('.fabs')); }
   window.addEventListener('resize',camFit);
   poleOv=makePoleOverlay(); poleOv.setMap(map);
   map.addListener('dragstart',function(){ if(gpsFollow){ gpsFollow=false; gpsPaint(); } }); // ลากแผนที่ = เลิกตามตัว
