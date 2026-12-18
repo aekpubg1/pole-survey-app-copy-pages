@@ -128,6 +128,19 @@
   body.svOn #msg{top:calc(var(--hdr) + env(safe-area-inset-top,0px) + 54px)}
   button.svdone,button.svdone:disabled{background:#2e7d32!important;color:#fff!important;border-color:#2e7d32!important;opacity:1}
   .hint{font-size:12px;color:var(--muted);margin-top:5px}
+  /* แผงตั้งค่า: รวมลิงก์ฐานข้อมูล */
+  #setPanel{z-index:1110;max-height:calc(100dvh - var(--hdr) - 90px)}
+  .setlink{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #eee}
+  .setlink:first-of-type{border-top:0}
+  .setlink .ic{width:30px;height:30px;border-radius:8px;flex:0 0 auto;display:grid;place-items:center;color:#fff;font-size:11px;font-weight:700}
+  .setlink .tx{flex:1;min-width:0;line-height:1.3}
+  .setlink .tx b{display:block;font-size:13.5px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+  .setlink .tx small{display:block;font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .setlink a,.setlink button{flex:0 0 auto;font-size:12px;padding:5px 9px;border-radius:8px;border:1px solid var(--brand);background:#fff;color:var(--brand);text-decoration:none;font-weight:600;cursor:pointer;line-height:1.2}
+  .setlink a{background:var(--brand);color:#fff}
+  .setlink button.cp{padding:0;width:30px;height:28px;display:grid;place-items:center}
+  .setlink button.cp svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .setmeta{font-size:11.5px;color:var(--muted);margin-top:8px;padding-top:6px;border-top:1px dashed #ddd;line-height:1.5}
   .pin{width:22px;height:22px;border-radius:50% 50% 50% 0;background:#b3261e;border:3px solid #fff;transform:rotate(-45deg);box-shadow:0 1px 4px rgba(0,0,0,.5)}
   .routepanel{display:none;position:absolute;left:8px;right:8px;max-width:620px;margin:0 auto;bottom:calc(var(--sheetH,110px) + 8px);max-height:48dvh;overflow:auto;background:#fff;border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.4);padding:8px 12px 10px;z-index:1090;font-size:14px}
   .rp-head{display:flex;align-items:center;gap:8px}
@@ -443,9 +456,11 @@
   <button type="button" class="fab" id="btnFold" title="คลี่สาย — ดูข้อมูลเส้นทางที่ลากแล้ว" aria-label="คลี่สาย"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
   <button type="button" class="fab" id="btnEditRoute" title="แก้ไขเส้นทางเดิม: ต่อปลายสาย ดึงเสาออก หรือย้ายเสา" aria-label="แก้ไขเส้นทาง"><svg class="edit-route-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M21.9 4.4a8.2 8.2 0 0 0-9.8 10.1L4.8 21.8a2.7 2.7 0 1 0 3.8 3.8l7.3-7.3a8.2 8.2 0 0 0 10.1-9.8l-5.1 5.1-4.4-4.4z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.7" cy="23.7" r="1.1" fill="currentColor" stroke="none"/></svg></button>
   <button type="button" class="fab" id="btnGmaps" title="เปิดใน Google Maps" aria-label="เปิดใน Google Maps"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg></button>
+  <button type="button" class="fab" id="btnSettings" title="ตั้งค่า — ลิงก์ฐานข้อมูลทั้งหมด (Supabase / Google Sheet / Google Drive)" aria-label="ตั้งค่า"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   <input type="file" id="kmlFile" multiple hidden>
 </div>
 <div class="kmlpanel" id="kmlPanel"></div>
+<div class="kmlpanel" id="setPanel" role="dialog" aria-label="ตั้งค่า"></div>
 <div id="lassoLayer"><canvas id="lassoCv"></canvas></div>
 <div class="selpanel" id="selPanel" role="region" aria-label="เลือกเสาคลุมพื้นที่">
   <div class="rp-head"><b>เลือกเสาคลุมพื้นที่</b><span id="selStat"></span><button type="button" class="danger" id="selClose">ปิด</button></div>
@@ -2034,7 +2049,7 @@ $('btnInfo').onclick=function(){ setInfoMode(!infoMode); };
 // เปิดโหมดทำงานอื่นจากปุ่มลอย = ปิดโหมดดูรายละเอียดเสา เพื่อไม่ให้แย่งการแตะแผนที่
 document.querySelector('.fabs').addEventListener('click',function(e){
   var b=e.target.closest&&e.target.closest('.fab'); if(!b||!infoMode) return;
-  if(['btnInfo','btnGps','btnSat','btnLayers','btnGmaps'].indexOf(b.id)<0) setInfoMode(false);
+  if(['btnInfo','btnGps','btnSat','btnLayers','btnGmaps','btnSettings'].indexOf(b.id)<0) setInfoMode(false);
 },true);
 
 /* แตะใกล้หมุดเสา (ภายใน ~18 พิกเซล) = เลือกเสานั้น */
@@ -7507,11 +7522,60 @@ function closeSidePanels(keep){
   if(keep!=='editroute'&&editRouteModeOn) editRouteDeactivate();
   if(keep!=='pole') setSheet(false);
   if(keep!=='layers'&&panelOpen){ panelOpen=false; renderKmlPanel(); $('btnLayers').classList.remove('on'); }
+  if(keep!=='settings'&&setOpen) setPanelShow(false);
   if(keep!=='unfold'&&uf.open) ufClose();
   /* แผงสำรวจแนวสายอยู่ตำแหน่งเดียวกับแผงขวาอื่น: ย่อแผงไว้ (โหมดสำรวจยังทำงาน กดไอคอนสำรวจเพื่อเปิดกลับ) */
   if(keep!=='run'&&$('runPanel').style.display==='flex') runPanelShow(false);
 }
 $('sheetTop').onclick=function(){ setSheet(!$('sheet').classList.contains('open')); };
+/* ---------- ตั้งค่า: รวมลิงก์ฐานข้อมูลทั้งหมด (แก้รายการลิงก์ได้ที่ config.js → LINKS) ---------- */
+var setOpen=false;
+var SET_GROUPS=[
+  {key:'supabase',title:'ฐานข้อมูลที่แอปนี้ใช้ (Supabase)'},
+  {key:'google',title:'Google Sheet / Google Drive'},
+  {key:'dev',title:'โค้ดแอปและระบบเดิม'}
+];
+var SET_ICON={supabase:['#3ecf8e','SB'],sheet:['#0f9d58','GS'],drive:['#f4b400','GD'],script:['#4285f4','GA'],github:['#24292f','GH'],link:['#6b6780','↗']};
+function setLinks(){
+  var cfg=window.POLE_APP_CONFIG||{}, L=Array.isArray(cfg.LINKS)?cfg.LINKS:[];
+  var admin=getRole()!=='user';
+  return L.filter(function(x){ return x&&x.url&&/^https:\/\//i.test(String(x.url))&&(admin||!x.adminOnly); });
+}
+function setPanelHtml(){
+  var links=setLinks(), cfg=window.POLE_APP_CONFIG||{};
+  var ref=(String(cfg.API_URL||'').match(/^https:\/\/([a-z0-9]+)\.supabase\.co/i)||[])[1]||'-';
+  var h='<div class="layhead" style="font-size:15px">ตั้งค่า · ลิงก์ฐานข้อมูล</div>';
+  if(!links.length) h+='<div class="hint">ยังไม่มีลิงก์ — เพิ่มได้ที่ไฟล์ config.js หัวข้อ LINKS</div>';
+  SET_GROUPS.forEach(function(g){
+    var items=links.filter(function(x){ return (x.group||'dev')===g.key; });
+    if(!items.length) return;
+    h+='<div class="layhead">'+esc(g.title)+'</div>';
+    h+=items.map(function(x){
+      var i=links.indexOf(x), ic=SET_ICON[x.type]||SET_ICON.link;
+      return '<div class="setlink"><span class="ic" style="background:'+ic[0]+'">'+esc(ic[1])+'</span>'+
+        '<span class="tx"><b>'+esc(x.name||x.url)+'</b>'+(x.note?'<small>'+esc(x.note)+'</small>':'')+'</span>'+
+        '<button type="button" class="cp" data-set-copy="'+i+'" title="คัดลอกลิงก์" aria-label="คัดลอกลิงก์ '+esc(x.name||'')+'"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h9"/></svg></button>'+
+        '<a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">เปิด</a></div>';
+    }).join('');
+  });
+  h+='<div class="setmeta">สิทธิ์: <b>'+(getRole()==='user'?'ผู้ทดลองใช้':'แอดมิน')+'</b> · โปรเจกต์ Supabase: <b>'+esc(ref)+'</b>'+
+     (getRole()==='user'?'<br>ลิงก์สำหรับแอดมินถูกซ่อนไว้':'')+
+     '<br>ลิงก์ Google / Supabase ต้องล็อกอินบัญชีที่มีสิทธิ์จึงจะเปิดได้</div>';
+  return h;
+}
+function setPanelShow(open){
+  setOpen=!!open;
+  if(setOpen) closeSidePanels('settings');
+  var p=$('setPanel');
+  if(setOpen) p.innerHTML=setPanelHtml();
+  p.style.display=setOpen?'block':'none';
+  $('btnSettings').classList.toggle('on',setOpen);
+}
+$('btnSettings').onclick=function(){ setPanelShow(!setOpen); };
+$('setPanel').addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('[data-set-copy]'); if(!b) return;
+  var x=setLinks()[+b.dataset.setCopy]; if(x) copyText(x.url);
+});
 $('sheetTop').onkeydown=function(e){ if(e.target!==this) return; if(e.key==='Enter'||e.key===' '){ e.preventDefault(); this.onclick(); } };
 $('btnQuickPhoto').onclick=function(){ $('btnPhoto').onclick(); };
 function updateSummary(){
