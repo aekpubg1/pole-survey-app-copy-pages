@@ -1374,6 +1374,19 @@ window.gm_authFailure=function(){
   document.head.appendChild(sc);
 })();
 
+/* ปุ่มควบคุมกล้อง (ลูกศร 4 ทิศ) อยู่มุมขวาล่าง — ถ้าแถบปุ่มลอยด้านขวายาวลงมาทับ (จอเตี้ย / แผ่นข้อมูลเปิด) ย้ายไปมุมซ้ายล่าง */
+var camPos='';
+function camFit(){
+  if(!map||!window.google) return;
+  var fb=document.querySelector('.fabs'), m=$('map'); if(!fb||!m) return;
+  var mr=m.getBoundingClientRect(), low=0;
+  fb.querySelectorAll('.fab').forEach(function(b){ if(b.offsetParent) low=Math.max(low,b.getBoundingClientRect().bottom); });
+  if(!low) return;
+  var need=isDock()?190:70; /* โหมดแผ่นข้อมูลซ้าย: ปุ่มซูม+คนเดิน Street View ซ้อนอยู่เหนือปุ่มกล้องด้วย */
+  var pos=(low+8>mr.bottom-need)?'LEFT_BOTTOM':'RIGHT_BOTTOM';
+  if(pos===camPos) return;
+  camPos=pos; map.setOptions({cameraControlOptions:{position:google.maps.ControlPosition[pos]}});
+}
 window.initMap=function(){
   var CP=google.maps.ControlPosition;
   map=new google.maps.Map($('map'),{
@@ -1381,9 +1394,13 @@ window.initMap=function(){
     gestureHandling:'greedy', clickableIcons:false, mapTypeControl:false,
     fullscreenControl:false, rotateControl:false, keyboardShortcuts:false,
     zoomControl:true, zoomControlOptions:{position:isDock()?CP.RIGHT_BOTTOM:CP.LEFT_TOP},
-    streetViewControl:true, streetViewControlOptions:{position:isDock()?CP.RIGHT_BOTTOM:CP.LEFT_CENTER}
+    streetViewControl:true, streetViewControlOptions:{position:isDock()?CP.RIGHT_BOTTOM:CP.LEFT_CENTER},
+    cameraControl:true, cameraControlOptions:{position:CP.RIGHT_BOTTOM}
   });
   infoWin=new google.maps.InfoWindow();
+  camFit();
+  if(window.ResizeObserver) new ResizeObserver(camFit).observe($('map'));
+  window.addEventListener('resize',camFit);
   poleOv=makePoleOverlay(); poleOv.setMap(map);
   map.addListener('dragstart',function(){ if(gpsFollow){ gpsFollow=false; gpsPaint(); } }); // ลากแผนที่ = เลิกตามตัว
   map.addListener('click',function(e){ infoWin.close(); poleInfoClear();
@@ -7610,6 +7627,7 @@ function setDock(on){
   if(map&&window.google){
     var CP=google.maps.ControlPosition;
     map.setOptions({zoomControlOptions:{position:on?CP.RIGHT_BOTTOM:CP.LEFT_TOP},streetViewControlOptions:{position:on?CP.RIGHT_BOTTOM:CP.LEFT_CENTER}});
+    camPos=''; setTimeout(camFit,0);
   }
   setSheet($('sheet').classList.contains('open'));
   toast(on?'ย้ายแผ่นข้อมูลไปด้านซ้ายแล้ว':'ย้ายแผ่นข้อมูลไปด้านล่างแล้ว');
