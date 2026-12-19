@@ -5641,7 +5641,9 @@ window.addEventListener('beforeunload',function(){
 document.addEventListener('visibilitychange',function(){
   if(document.visibilityState==='hidden'&&run&&runDraftReady&&!runDraftRestoring){ try{ runDraftLocalSave(); }catch(e){} }
 });
-function gs(fn,args){ return new Promise(function(res,rej){ var r=google.script.run.withSuccessHandler(res).withFailureHandler(rej); if(typeof r[fn]!=='function') return rej(new Error(fn+' is not a function')); r[fn].apply(r,args); }); }
+var NTF_WRITE_FNS={saveCableStop:1,undoCableStop:1,updateSurveyedCable:1,deleteSurveyedCable:1};
+function gs(fn,args){ if(NTF_WRITE_FNS[fn]) try{ var a0=args&&args[0], rid=(a0&&typeof a0==='object')?a0.runId:args[1]; if(rid&&typeof ntf!=='undefined'&&ntf) ntf.selfRuns[String(rid)]=Date.now(); }catch(e){}
+  return new Promise(function(res,rej){ var r=google.script.run.withSuccessHandler(res).withFailureHandler(rej); if(typeof r[fn]!=='function') return rej(new Error(fn+' is not a function')); r[fn].apply(r,args); }); }
 function optSel(list,v){ return '<option value="">เลือก</option>'+list.map(function(x){ return '<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>'; }).join(''); }
 function runCable(no){ return run&&run.cables.filter(function(c){return c.no===no})[0]; }
 function runActive(){ return run?run.cables.filter(function(c){return !c.ended}):[]; }
@@ -7492,6 +7494,7 @@ function hbSend(){
   if(navigator.onLine===false){ hb.state='off'; hbRender(); return; }
   google.script.run.withSuccessHandler(function(r){
     hb.fail=0; hb.state=''; hb.res=r; hbRender();
+    try{ if(typeof ntf!=='undefined'&&ntf) ntfHeartbeat(r&&r.list); }catch(e){}
   }).withFailureHandler(function(err){
     var m=(err&&err.message)||String(err);
     if(m.indexOf('รหัสเข้าใช้งาน')>-1){ hb.res=null; hb.state=''; hbRender(); return; } // ยังไม่ได้กรอกรหัส — ไม่ใช่ออฟไลน์
@@ -7563,11 +7566,12 @@ function askBox(msg,input){
    แอดมิน: ทั้งหมดข้างต้น + บันทึกข้อผิดพลาดแบบเต็ม (ไว้ตรวจปัญหา)
    เก็บในเครื่อง (localStorage) ล่าสุด 150 รายการ */
 var NTF_KEY='ntf_v1', NTF_MAX=150;
-var ntf={list:[],seen:{},seeded:false,selfRuns:{},open:false,filter:'all',toastT:0};
-(function(){ try{ var d=JSON.parse(localStorage.getItem(NTF_KEY)||'null'); if(d){ ntf.list=d.list||[]; ntf.seen=d.seen||{}; ntf.seeded=!!d.seeded; } }catch(e){} })();
-function ntfSave(){ try{ localStorage.setItem(NTF_KEY,JSON.stringify({list:ntf.list.slice(0,NTF_MAX),seen:ntf.seen,seeded:ntf.seeded})); }catch(e){} }
-function ntfCats(){ return ntfIsAdmin()?['survey','mine','error']:['survey','mine']; }
-function ntfVisible(){ var c=ntfCats(); return ntf.list.filter(function(x){ return c.indexOf(x.cat)>=0; }); }
+var ntf={list:[],seen:{},seeded:false,selfRuns:{},runDev:{},devKind:{},hbPrev:null,open:false,filter:'all',toastT:0};
+(function(){ try{ var d=JSON.parse(localStorage.getItem(NTF_KEY)||'null'); if(d){ ntf.list=d.list||[]; ntf.seen=d.seen||{}; ntf.seeded=!!d.seeded; ntf.selfRuns=d.selfRuns||{}; ntf.runDev=d.runDev||{}; ntf.devKind=d.devKind||{}; } }catch(e){} })();
+function ntfSave(){ try{ localStorage.setItem(NTF_KEY,JSON.stringify({list:ntf.list.slice(0,NTF_MAX),seen:ntf.seen,seeded:ntf.seeded,selfRuns:ntf.selfRuns,runDev:ntf.runDev,devKind:ntf.devKind})); }catch(e){} }
+/* ผู้ใช้ทั่วไป: เห็นเฉพาะงานที่ทำจากเครื่องตัวเอง · แอดมิน: เห็นงานของทุกเครื่อง + ข้อผิดพลาด */
+function ntfCanSee(x){ return ntfIsAdmin()?true:(x.cat==='mine'||(x.cat==='survey'&&!!x.self)); }
+function ntfVisible(){ return ntf.list.filter(ntfCanSee); }
 function ntfAdd(e){
   e.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6); e.at=e.at||Date.now(); e.read=!!e.read;
   ntf.list.unshift(e); if(ntf.list.length>NTF_MAX) ntf.list.length=NTF_MAX;
@@ -7594,7 +7598,47 @@ function ntfRoute(kind,title,r){
   if(!r) return;
   ntfLocal(kind,title,(r.tags?r.tags.length:0)+' เสา · '+(Number(r.km)||0).toFixed(2)+' กม.'+(r.owner?' · '+r.owner:'')+(r.tags&&r.tags.length?' · '+r.tags[0]+' → '+r.tags[r.tags.length-1]:''),kind==='routeDel'?null:ntfBBox(r.pts));
 }
-function ntfIsSelf(runId){ var t=ntf.selfRuns[runId]; return !!t&&Date.now()-t<5*60000; }
+function ntfIsSelf(runId){ return !!ntf.selfRuns[runId]; }
+/* ระบุเครื่องที่ทำ (สำหรับแอดมิน): ชนิดอุปกรณ์จากสัญญาณออนไลน์ + รหัสท้าย 4 ตัวของเครื่อง */
+function ntfDevLabel(dev){
+  if(!dev) return '';
+  try{ if(dev===runDevId()) return 'เครื่องนี้'; }catch(e){}
+  return (ntf.devKind[dev]||'อุปกรณ์')+' #'+String(dev).slice(-4).toUpperCase();
+}
+function ntfSurveyTitle(x){
+  var n=x.nos.length, verb=x.kind==='new'?'บันทึกสายใหม่':x.kind==='edit'?'แก้ไขสาย':'ลบสาย';
+  var who=x.self?'เครื่องนี้':(x.dev?ntfDevLabel(x.dev):'เครื่องอื่น (ยังไม่ทราบเครื่อง)');
+  return verb+' '+n+' เส้น — '+who;
+}
+/* งานสำรวจที่ค้างอยู่ของแต่ละเครื่อง (listRunDrafts) บอกว่ารหัสสำรวจไหนมาจากเครื่องไหน */
+function ntfPollDrafts(cb){
+  if(!ntfIsAdmin()||!getCode()||ntf.pd){ if(cb) cb(); return; }
+  ntf.pd=true;
+  gs('listRunDrafts',[getCode()]).then(function(list){
+    (list||[]).forEach(function(x){ try{ var d=JSON.parse(x.json), id=d&&d.run&&d.run.id; if(id&&x.dev) ntf.runDev[String(id)]=x.dev; }catch(e){} });
+    var ch=false;
+    ntf.list.forEach(function(e){ if(e.cat==='survey'&&!e.self&&!e.dev&&e.runId&&ntf.runDev[e.runId]){ e.dev=ntf.runDev[e.runId]; e.title=ntfSurveyTitle(e); ch=true; } });
+    ntf.pd=false; ntfSave(); if(ch){ ntfBadge(); if(ntf.open) ntfRender(); } if(cb) cb();
+  },function(){ ntf.pd=false; if(cb) cb(); });
+}
+/* ผู้ใช้งานในระบบ (สำหรับแอดมิน): เทียบสัญญาณออนไลน์รอบก่อน/รอบนี้ → เปิดแอป / เริ่มพาดสาย / เริ่มสำรวจ / ออกจากแอป */
+function ntfHeartbeat(list){
+  if(!Array.isArray(list)) return;
+  var me=''; try{ me=runDevId(); }catch(e){}
+  var cur={};
+  list.forEach(function(x){ if(!x||!x.dev) return; cur[x.dev]={kind:x.kind||'',mode:x.mode||''}; if(x.kind) ntf.devKind[x.dev]=x.kind; });
+  var prev=ntf.hbPrev; ntf.hbPrev=cur;
+  if(!prev||!ntfIsAdmin()){ ntfSave(); return; }
+  Object.keys(cur).forEach(function(d){
+    if(d===me) return; var c=cur[d], q=prev[d];
+    if(!q) ntfAdd({cat:'activity',kind:'online',dev:d,title:ntfDevLabel(d)+' เปิดแอป',sub:c.mode?('กำลัง: '+c.mode):'',read:true});
+    else if(c.mode&&c.mode!==q.mode&&c.mode!=='เปิดแผนที่') ntfAdd({cat:'activity',kind:'mode',dev:d,title:ntfDevLabel(d)+' เริ่ม'+String(c.mode).replace(/^กำลัง/,''),sub:q.mode?('ก่อนหน้า: '+q.mode):''});
+    else if(c.mode==='เปิดแผนที่'&&q.mode&&q.mode!=='เปิดแผนที่') ntfAdd({cat:'activity',kind:'mode',dev:d,title:ntfDevLabel(d)+' เลิก'+String(q.mode).replace(/^กำลัง/,''),sub:'กลับไปเปิดแผนที่',read:true});
+  });
+  Object.keys(prev).forEach(function(d){ if(d!==me&&!cur[d]) ntfAdd({cat:'activity',kind:'offline',dev:d,title:ntfDevLabel(d)+' ออกจากแอป / ขาดการติดต่อ',sub:prev[d].mode?('ล่าสุด: '+prev[d].mode):'',read:true}); });
+  ntfSave();
+}
+setInterval(function(){ if(!document.hidden&&ntfIsAdmin()) ntfPollDrafts(); },45000);
 function ntfSurvey(items){
   var first=!ntf.seeded, groups={}, order=[];
   (items||[]).forEach(function(it){
@@ -7605,20 +7649,23 @@ function ntfSurvey(items){
     var del=it.status==='ลบแล้ว';
     if(del&&prev==null) return;
     var kind=del?'del':(prev==null?'new':'edit'), g=it.runId+'|'+kind;
+    if(!ntfIsAdmin()&&!ntfIsSelf(it.runId)) return; /* ผู้ใช้ทั่วไป: เก็บเฉพาะงานของเครื่องตัวเอง */
     if(!groups[g]){ groups[g]={cat:'survey',kind:kind,runId:it.runId,runName:it.runName||'',owner:it.owner||'',nos:[],poles:0,km:0,self:ntfIsSelf(it.runId)}; order.push(g); }
     var x=groups[g]; x.nos.push(it.no); x.poles+=Number(it.poles)||0; x.km+=Number(it.km)||0;
   });
   if(first){ ntf.seeded=true; ntfSave(); return; }
-  var others=0;
+  var others=0, unknown=false;
   order.forEach(function(g){
     var x=groups[g], n=x.nos.length, verb=x.kind==='new'?'บันทึกสายใหม่':x.kind==='edit'?'แก้ไขสาย':'ลบสาย';
     x.nos.sort(function(a,b){ return a-b; });
-    x.title=verb+' '+n+' เส้น'+(x.self?' (เครื่องนี้)':'');
+    if(!x.self) x.dev=ntf.runDev[x.runId]||''; else { try{ x.dev=runDevId(); }catch(e){} }
+    x.title=ntfSurveyTitle(x);
     x.sub='เส้นทาง "'+(x.runName||x.runId)+'" · สาย '+x.nos.join(', ')+(x.owner?' · '+x.owner:'')+(x.kind!=='del'&&x.poles?' · '+x.poles+' เสา':'')+(x.kind!=='del'&&x.km?' · '+x.km.toFixed(2)+' กม.':'');
-    x.read=false; if(!x.self) others++;
+    x.read=false; if(!x.self){ others++; if(!x.dev) unknown=true; }
     ntfAdd(x);
   });
-  if(others&&!ntf.open&&Date.now()-ntf.toastT>8000){ ntf.toastT=Date.now(); if(window.Notify) Notify.toast('มีการแจ้งเตือนใหม่ '+others+' รายการ — แตะกระดิ่งด้านบนเพื่อดู',{ms:3500}); }
+  if(others&&ntfIsAdmin()&&!ntf.open&&Date.now()-ntf.toastT>8000){ ntf.toastT=Date.now(); if(window.Notify) Notify.toast('มีการแจ้งเตือนใหม่ '+others+' รายการ — แตะกระดิ่งด้านบนเพื่อดู',{ms:3500}); }
+  if(unknown) ntfPollDrafts();
   ntfSave();
 }
 function ntfBadge(){
@@ -7632,17 +7679,17 @@ function ntfAgo(at){
   if(s<86400) return Math.floor(s/3600)+' ชม.ที่แล้ว';
   var d=new Date(at); return d.getDate()+'/'+(d.getMonth()+1)+' '+z2(d.getHours())+':'+z2(d.getMinutes());
 }
-var NTF_IC={route:['#2a9d8f','↗'],routeDel:['#c0392b','−'],kml:['#4b2a86','⇪'],new:['#1f8a4c','+'],edit:['#1a73e8','✎'],del:['#c0392b','−'],ok:['#4b2a86','✓'],error:['#b3261e','!']};
+var NTF_IC={online:['#2e9e5b','●'],offline:['#9e9e9e','○'],mode:['#e08a00','▶'],pole:['#f2b705','⚑'],route:['#2a9d8f','↗'],routeDel:['#c0392b','−'],kml:['#4b2a86','⇪'],new:['#1f8a4c','+'],edit:['#1a73e8','✎'],del:['#c0392b','−'],ok:['#4b2a86','✓'],error:['#b3261e','!']};
 function ntfRender(){
   var p=$('ntfPanel'), admin=ntfIsAdmin(), all=ntfVisible();
-  var chips=[['all','ทั้งหมด'],['survey','งานสำรวจ'],['mine','เครื่องนี้']].concat(admin?[['error','ข้อผิดพลาด']]:[]);
+  var chips=admin?[['all','ทั้งหมด'],['survey','งานสำรวจทุกเครื่อง'],['activity','ผู้ใช้งาน'],['mine','เครื่องนี้'],['error','ข้อผิดพลาด']]:[['all','ทั้งหมด'],['survey','งานสำรวจสาย'],['mine','งานอื่นของฉัน']];
   if(!chips.some(function(c){ return c[0]===ntf.filter; })) ntf.filter='all';
   var rows=ntf.filter==='all'?all:all.filter(function(x){ return x.cat===ntf.filter; });
   var h='<div class="ntfhd"><b>การแจ้งเตือน</b><button type="button" data-ntf-act="read">อ่านทั้งหมด</button><button type="button" data-ntf-act="clear">ล้าง</button></div>'+
-    '<div class="ntfrole">'+(admin?'มุมมองแอดมิน: งานสำรวจของทุกเครื่อง · ประวัติเครื่องนี้ · ข้อผิดพลาดแบบละเอียด':'ผู้ใช้ทั่วไป: งานสำรวจของทุกเครื่อง · ประวัติเครื่องนี้')+'</div>'+
+    '<div class="ntfrole">'+(admin?'มุมมองแอดมิน: เห็นงานและการใช้งานของทุกเครื่อง (ระบุชนิดเครื่อง + รหัสท้ายเครื่อง) และข้อผิดพลาดแบบละเอียด':'แสดงเฉพาะงานที่คุณทำจากเครื่องนี้')+'</div>'+
     '<div class="ntfchips">'+chips.map(function(c){ var n=(c[0]==='all'?all:all.filter(function(x){ return x.cat===c[0]; })).filter(function(x){ return !x.read; }).length;
       return '<button type="button" data-ntf-f="'+c[0]+'" class="'+(ntf.filter===c[0]?'on':'')+'">'+c[1]+(n?' ('+n+')':'')+'</button>'; }).join('')+'</div>';
-  if(!rows.length) h+='<div class="ntfempty">ยังไม่มีการแจ้งเตือน'+(ntf.filter==='all'?'<br>งานสำรวจสาย (บันทึก/แก้ไข/ลบ) จากทุกเครื่อง และงานลากเส้นทาง/บันทึก KML/แบบร่างของเครื่องนี้ จะแสดงที่นี่':'')+'</div>';
+  if(!rows.length) h+='<div class="ntfempty">ยังไม่มีการแจ้งเตือน'+(ntf.filter==='all'?(admin?'<br>งานสำรวจสาย (บันทึก/แก้ไข/ลบ) จากทุกเครื่อง และงานของเครื่องนี้ จะแสดงที่นี่':'<br>เมื่อคุณบันทึกข้อมูลเสา สำรวจสาย ลากเส้นทาง หรือบันทึก KML/แบบร่าง จะแสดงที่นี่'):'')+'</div>';
   h+=rows.slice(0,100).map(function(x){
     var ic=NTF_IC[x.kind]||NTF_IC.ok, go=(x.cat==='survey'&&x.kind!=='del'&&x.runId)||(x.bbox&&x.bbox.length===4);
     var title=x.cat==='error'?'ข้อผิดพลาด':x.title, sub=x.cat==='error'?x.title:(x.sub||'');
@@ -7658,7 +7705,7 @@ function ntfShow(open){
   if(ntf.open) closeSidePanels('notify');
   var p=$('ntfPanel');
   if(ntf.open){ ntfRender(); p.style.display='block'; p.scrollTop=0;
-    var c=ntfCats(), ch=false; ntf.list.forEach(function(x){ if(!x.read&&c.indexOf(x.cat)>=0){ x.read=true; ch=true; } }); if(ch){ ntfSave(); ntfBadge(); } }
+    var ch=false; ntf.list.forEach(function(x){ if(!x.read&&ntfCanSee(x)){ x.read=true; ch=true; } }); if(ch){ ntfSave(); ntfBadge(); } }
   else p.style.display='none';
   $('ntfBell').classList.toggle('on',ntf.open);
 }
@@ -7674,8 +7721,8 @@ $('ntfBell').onclick=function(e){ e.stopPropagation(); ntfShow(!ntf.open); };
 $('ntfPanel').addEventListener('click',function(e){
   var f=e.target.closest('[data-ntf-f]'); if(f){ ntf.filter=f.dataset.ntfF; ntfRender(); return; }
   var a=e.target.closest('[data-ntf-act]');
-  if(a&&a.dataset.ntfAct==='read'){ ntf.list.forEach(function(x){ x.read=true; }); ntfSave(); ntfBadge(); ntfRender(); return; }
-  if(a&&a.dataset.ntfAct==='clear'){ var c=ntfCats(); ntf.list=ntf.list.filter(function(x){ return c.indexOf(x.cat)<0; }); ntfSave(); ntfBadge(); ntfRender(); return; }
+  if(a&&a.dataset.ntfAct==='read'){ ntf.list.forEach(function(x){ if(ntfCanSee(x)) x.read=true; }); ntfSave(); ntfBadge(); ntfRender(); return; }
+  if(a&&a.dataset.ntfAct==='clear'){ ntf.list=ntf.list.filter(function(x){ return !ntfCanSee(x); }); ntfSave(); ntfBadge(); ntfRender(); return; }
   var r=e.target.closest('[data-ntf-run]'); if(r){ ntfZoomRun(r.dataset.ntfRun); return; }
   var bb=e.target.closest('[data-ntf-id]'); if(bb){ var it=ntf.list.filter(function(x){ return x.id===bb.dataset.ntfId; })[0];
     if(it&&it.bbox&&map&&window.google){ var g=new google.maps.LatLngBounds(); g.extend(toLL([it.bbox[0],it.bbox[1]])); g.extend(toLL([it.bbox[2],it.bbox[3]])); map.fitBounds(g,60); if(innerWidth<760) ntfShow(false); } }
@@ -7706,7 +7753,9 @@ $('btnSave').onclick=function(){
   function finish(){
     btn.textContent=SAVE_BUSY;
     google.script.run.withSuccessHandler(function(r){
-      done(true); toast('บันทึกแล้ว รหัส '+r.id+' (รูป '+urls.length+')'); resetForm();
+      done(true);
+      ntfLocal('pole','บันทึกข้อมูลเสา TAG '+tag,'รหัส '+r.id+' · สาย '+cables.length+' เส้น · รูป '+urls.length,ntfBBox([[lat,lon]]));
+      toast('บันทึกแล้ว รหัส '+r.id+' (รูป '+urls.length+')'); resetForm();
     }).withFailureHandler(fail).saveSurvey({
       id:id, tag:tag, lat:lat, lon:lon, coordSrc:meta.coordSrc, gpsAcc:meta.gpsAcc,
       note:$('note').value.trim(), cables:cables, photoUrls:urls, photoItems:photoItems, code:getCode()
