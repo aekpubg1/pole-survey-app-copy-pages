@@ -130,6 +130,28 @@
   button.svdone,button.svdone:disabled{background:#2e7d32!important;color:#fff!important;border-color:#2e7d32!important;opacity:1}
   .hint{font-size:12px;color:var(--muted);margin-top:5px}
   /* แผงตั้งค่า: รวมลิงก์ฐานข้อมูล */
+  /* ศูนย์แจ้งเตือน (กระดิ่ง) */
+  #ntfBell{position:relative;flex:none;width:30px;height:30px;padding:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.28);display:grid;place-items:center;cursor:pointer}
+  #ntfBell svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  #ntfBell.on{background:#fff;color:var(--brand)}
+  #ntfBell b{position:absolute;top:-5px;right:-6px;min-width:17px;height:17px;padding:0 4px;box-sizing:border-box;border-radius:99px;background:#e53935;color:#fff;font-size:10px;line-height:17px;font-weight:700;text-align:center;box-shadow:0 0 0 2px var(--brand)}
+  #ntfBell b[hidden]{display:none}
+  #ntfPanel{z-index:1110;max-height:calc(100dvh - var(--hdr) - 90px)}
+  #ntfPanel .ntfhd{display:flex;align-items:center;gap:6px;margin:2px 0 4px}
+  #ntfPanel .ntfhd b{flex:1;font-size:15px;color:var(--brand)}
+  #ntfPanel .ntfhd button,#ntfPanel .ntfchips button{font-size:12px;padding:4px 9px;border-radius:99px;border:1px solid #d8d0e6;background:#fff;color:var(--ink);cursor:pointer;font-family:inherit}
+  #ntfPanel .ntfchips{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0 6px}
+  #ntfPanel .ntfchips button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+  #ntfPanel .ntfrole{font-size:11.5px;color:var(--muted);margin-bottom:4px}
+  .ntfrow{display:flex;gap:9px;padding:8px 4px;border-top:1px solid #eee;align-items:flex-start}
+  .ntfrow.unread{background:#f6f1ff;border-radius:8px}
+  .ntfrow.go{cursor:pointer}
+  .ntfrow .ic{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:700;margin-top:1px}
+  .ntfrow .tx{flex:1;min-width:0;line-height:1.35}
+  .ntfrow .tx b{display:block;font-size:13.5px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+  .ntfrow .tx small{display:block;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+  .ntfrow .tm{flex:0 0 auto;font-size:11px;color:var(--muted);white-space:nowrap;margin-top:2px}
+  .ntfempty{padding:18px 4px;text-align:center;color:var(--muted);font-size:13px}
   /* Notify: ข้อความลอยกว้างพอดีข้อความ (ไม่บีบเหลือครึ่งจอ) */
   .ntf-toast{width:max-content;max-width:min(92vw,520px);box-sizing:border-box;text-align:center;font-size:14px}
   #setPanel{z-index:1110;max-height:calc(100dvh - var(--hdr) - 90px)}
@@ -438,6 +460,7 @@
   <img class="logo" src="data:image/webp;base64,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" alt="ช่างปีนเสาไฟฟ้า" aria-hidden="true" decoding="async">
   <div class="brand"><h1>สำรวจสายสื่อสารบนเสา</h1><div class="dev">Developed by Suphakon Pombanta_PEA CNT</div></div>
   <button type="button" class="onl" id="onlineChip" title="อุปกรณ์ที่เปิดแอปอยู่ตอนนี้" aria-haspopup="true"><i></i><span>…</span></button>
+  <button type="button" id="ntfBell" title="การแจ้งเตือน" aria-label="การแจ้งเตือน" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="ntfBadge" hidden>0</b></button>
   <span class="pill" id="poleCount">เสา 0</span>
   <button type="button" class="pill" id="roleChip" title="ออกจากระบบ" hidden></button>
 </header>
@@ -464,6 +487,7 @@
 </div>
 <div class="kmlpanel" id="kmlPanel"></div>
 <div class="kmlpanel" id="setPanel" role="dialog" aria-label="ตั้งค่า"></div>
+<div class="kmlpanel" id="ntfPanel" role="dialog" aria-label="การแจ้งเตือน"></div>
 <div id="lassoLayer"><canvas id="lassoCv"></canvas></div>
 <div class="selpanel" id="selPanel" role="region" aria-label="เลือกเสาคลุมพื้นที่">
   <div class="rp-head"><b>เลือกเสาคลุมพื้นที่</b><span id="selStat"></span><button type="button" class="danger" id="selClose">ปิด</button></div>
@@ -2511,6 +2535,7 @@ function survSync(){
   gs('getSurveyedChanges',[getCode(),surv.since]).then(function(r){
     surv.busy=false; surv.err='';
     var full=surv.since===0, items=(r&&r.items)||[];
+    try{ if(typeof ntf!=='undefined'&&ntf) ntfSurvey(items); }catch(e){ if(window.console) console.warn('ntfSurvey',e); }
     items.forEach(function(it){ var k=it.runId+'|'+it.no;
       if(it.status==='ลบแล้ว') delete surv.map[k]; else surv.map[k]=it;
       if(!full) survDrawOne(k); });
@@ -7399,6 +7424,7 @@ function saveBegin(){
   el.className='show'; el.innerHTML='<span class="svspin"></span>'+SAVE_BUSY; document.body.classList.add('svOn');
 }
 function saveEnd(ok){
+  if(ok) ntfMarkSelf();
   var el=$('saveStat'); saveN=Math.max(0,saveN-1); if(saveN) return;
   clearTimeout(saveT);
   if(ok){ el.className='show ok'; el.textContent=SAVE_DONE; saveT=setTimeout(function(){ el.className=''; document.body.classList.remove('svOn'); },2500); }
@@ -7505,6 +7531,10 @@ function toast(t,err){
     if(window.console) console.warn('[แจ้งเตือน]',msg);
     if(!ntfIsAdmin()) msg=ntfFriendly(msg);
   }else if(!type&&/สำเร็จ|เรียบร้อย|บันทึก.{0,40}แล้ว|อัปโหลด.{0,40}แล้ว|กู้คืน.{0,40}แล้ว|คัดลอกแล้ว/.test(msg)) type='success';
+  try{
+    if(type==='error') ntfAdd({cat:'error',kind:'error',title:String(t==null?'':t)});
+    else if(type==='success'&&!/คัดลอก/.test(msg)) ntfAdd({cat:'mine',kind:'ok',title:msg,read:true});
+  }catch(e){}
   var ms=type==='error'?(ntfIsAdmin()?7000:4500):(msg.length>60?4800:3200);
   if(window.Notify) Notify.toast(msg,{type:type,ms:ms});
   else { var m=$('msg'); m.textContent=msg; m.className=type==='error'?'err':'ok'; m.style.display='block'; clearTimeout(toast.t); toast.t=setTimeout(function(){m.style.display='none'},4500); }
@@ -7522,6 +7552,114 @@ function askBox(msg,input){
   askQ=p.then(function(){},function(){});
   return p;
 }
+/* ---------- ศูนย์แจ้งเตือน (กระดิ่งบนแถบหัว) ----------
+   แหล่งข้อมูล: การเปลี่ยนแปลงสายที่ซิงก์จาก Supabase (getSurveyedChanges ทุก ~6 วิ) + ประวัติของเครื่องนี้
+   ผู้ใช้ทั่วไป (รหัสทดลองใช้): งานสำรวจ (สายใหม่/แก้ไข/ลบ) + ประวัติของเครื่องนี้
+   แอดมิน: ทั้งหมดข้างต้น + บันทึกข้อผิดพลาดแบบเต็ม (ไว้ตรวจปัญหา)
+   เก็บในเครื่อง (localStorage) ล่าสุด 150 รายการ */
+var NTF_KEY='ntf_v1', NTF_MAX=150;
+var ntf={list:[],seen:{},seeded:false,selfRuns:{},open:false,filter:'all',toastT:0};
+(function(){ try{ var d=JSON.parse(localStorage.getItem(NTF_KEY)||'null'); if(d){ ntf.list=d.list||[]; ntf.seen=d.seen||{}; ntf.seeded=!!d.seeded; } }catch(e){} })();
+function ntfSave(){ try{ localStorage.setItem(NTF_KEY,JSON.stringify({list:ntf.list.slice(0,NTF_MAX),seen:ntf.seen,seeded:ntf.seeded})); }catch(e){} }
+function ntfCats(){ return ntfIsAdmin()?['survey','mine','error']:['survey','mine']; }
+function ntfVisible(){ var c=ntfCats(); return ntf.list.filter(function(x){ return c.indexOf(x.cat)>=0; }); }
+function ntfAdd(e){
+  e.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6); e.at=e.at||Date.now(); e.read=!!e.read;
+  ntf.list.unshift(e); if(ntf.list.length>NTF_MAX) ntf.list.length=NTF_MAX;
+  ntfSave(); ntfBadge(); if(ntf.open) ntfRender();
+}
+function ntfMarkSelf(){
+  if(typeof ntf==='undefined'||!ntf) return;
+  var now=Date.now();
+  try{ if(typeof run!=='undefined'&&run&&run.id) ntf.selfRuns[run.id]=now; }catch(e){}
+  try{ if(typeof sed!=='undefined'&&sed&&sed.it&&sed.it.runId) ntf.selfRuns[sed.it.runId]=now; }catch(e){}
+}
+function ntfIsSelf(runId){ var t=ntf.selfRuns[runId]; return !!t&&Date.now()-t<5*60000; }
+function ntfSurvey(items){
+  var first=!ntf.seeded, groups={}, order=[];
+  (items||[]).forEach(function(it){
+    var k=it.runId+'|'+it.no, t=Number(it.t)||0, prev=ntf.seen[k];
+    if(prev!=null&&t<=prev) return;
+    ntf.seen[k]=t;
+    if(first) return;
+    var del=it.status==='ลบแล้ว';
+    if(del&&prev==null) return;
+    var kind=del?'del':(prev==null?'new':'edit'), g=it.runId+'|'+kind;
+    if(!groups[g]){ groups[g]={cat:'survey',kind:kind,runId:it.runId,runName:it.runName||'',owner:it.owner||'',nos:[],poles:0,km:0,self:ntfIsSelf(it.runId)}; order.push(g); }
+    var x=groups[g]; x.nos.push(it.no); x.poles+=Number(it.poles)||0; x.km+=Number(it.km)||0;
+  });
+  if(first){ ntf.seeded=true; ntfSave(); return; }
+  var others=0;
+  order.forEach(function(g){
+    var x=groups[g], n=x.nos.length, verb=x.kind==='new'?'บันทึกสายใหม่':x.kind==='edit'?'แก้ไขสาย':'ลบสาย';
+    x.nos.sort(function(a,b){ return a-b; });
+    x.title=verb+' '+n+' เส้น'+(x.self?' (เครื่องนี้)':'');
+    x.sub='เส้นทาง "'+(x.runName||x.runId)+'" · สาย '+x.nos.join(', ')+(x.owner?' · '+x.owner:'')+(x.kind!=='del'&&x.poles?' · '+x.poles+' เสา':'')+(x.kind!=='del'&&x.km?' · '+x.km.toFixed(2)+' กม.':'');
+    x.read=x.self; if(!x.self) others++;
+    ntfAdd(x);
+  });
+  if(others&&!ntf.open&&Date.now()-ntf.toastT>8000){ ntf.toastT=Date.now(); if(window.Notify) Notify.toast('มีการแจ้งเตือนใหม่ '+others+' รายการ — แตะกระดิ่งด้านบนเพื่อดู',{ms:3500}); }
+  ntfSave();
+}
+function ntfBadge(){
+  var n=ntfVisible().filter(function(x){ return !x.read; }).length, b=$('ntfBadge'); if(!b) return;
+  b.textContent=n>99?'99+':String(n); b.hidden=!n;
+  $('ntfBell').title=n?('การแจ้งเตือน (ยังไม่อ่าน '+n+')'):'การแจ้งเตือน';
+}
+function ntfAgo(at){
+  var s=Math.max(0,Math.round((Date.now()-at)/1000));
+  if(s<45) return 'เมื่อสักครู่'; if(s<3600) return Math.max(1,Math.round(s/60))+' นาทีที่แล้ว';
+  if(s<86400) return Math.floor(s/3600)+' ชม.ที่แล้ว';
+  var d=new Date(at); return d.getDate()+'/'+(d.getMonth()+1)+' '+z2(d.getHours())+':'+z2(d.getMinutes());
+}
+var NTF_IC={new:['#1f8a4c','+'],edit:['#1a73e8','✎'],del:['#c0392b','−'],ok:['#4b2a86','✓'],error:['#b3261e','!']};
+function ntfRender(){
+  var p=$('ntfPanel'), admin=ntfIsAdmin(), all=ntfVisible();
+  var chips=[['all','ทั้งหมด'],['survey','งานสำรวจ'],['mine','เครื่องนี้']].concat(admin?[['error','ข้อผิดพลาด']]:[]);
+  if(!chips.some(function(c){ return c[0]===ntf.filter; })) ntf.filter='all';
+  var rows=ntf.filter==='all'?all:all.filter(function(x){ return x.cat===ntf.filter; });
+  var h='<div class="ntfhd"><b>การแจ้งเตือน</b><button type="button" data-ntf-act="read">อ่านทั้งหมด</button><button type="button" data-ntf-act="clear">ล้าง</button></div>'+
+    '<div class="ntfrole">'+(admin?'มุมมองแอดมิน: งานสำรวจของทุกเครื่อง · ประวัติเครื่องนี้ · ข้อผิดพลาดแบบละเอียด':'ผู้ใช้ทั่วไป: งานสำรวจของทุกเครื่อง · ประวัติเครื่องนี้')+'</div>'+
+    '<div class="ntfchips">'+chips.map(function(c){ var n=(c[0]==='all'?all:all.filter(function(x){ return x.cat===c[0]; })).filter(function(x){ return !x.read; }).length;
+      return '<button type="button" data-ntf-f="'+c[0]+'" class="'+(ntf.filter===c[0]?'on':'')+'">'+c[1]+(n?' ('+n+')':'')+'</button>'; }).join('')+'</div>';
+  if(!rows.length) h+='<div class="ntfempty">ยังไม่มีการแจ้งเตือน'+(ntf.filter==='all'?'<br>เมื่อมีการบันทึก แก้ไข หรือลบสายจากเครื่องใดก็ตาม จะแสดงที่นี่':'')+'</div>';
+  h+=rows.slice(0,100).map(function(x){
+    var ic=NTF_IC[x.kind]||NTF_IC.ok, go=x.cat==='survey'&&x.kind!=='del'&&x.runId;
+    var title=x.cat==='error'?'ข้อผิดพลาด':x.title, sub=x.cat==='error'?x.title:(x.sub||'');
+    return '<div class="ntfrow'+(x.read?'':' unread')+(go?' go':'')+'"'+(go?' data-ntf-run="'+esc(x.runId)+'"':'')+'>'+
+      '<span class="ic" style="background:'+ic[0]+'">'+ic[1]+'</span>'+
+      '<span class="tx"><b>'+esc(title)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</span>'+
+      '<span class="tm">'+esc(ntfAgo(x.at))+'</span></div>';
+  }).join('');
+  p.innerHTML=h;
+}
+function ntfShow(open){
+  ntf.open=!!open;
+  if(ntf.open) closeSidePanels('notify');
+  var p=$('ntfPanel');
+  if(ntf.open){ ntfRender(); p.style.display='block'; p.scrollTop=0;
+    var c=ntfCats(), ch=false; ntf.list.forEach(function(x){ if(!x.read&&c.indexOf(x.cat)>=0){ x.read=true; ch=true; } }); if(ch){ ntfSave(); ntfBadge(); } }
+  else p.style.display='none';
+  $('ntfBell').classList.toggle('on',ntf.open);
+}
+function ntfZoomRun(runId){
+  if(!map||!window.google) return;
+  var b=new google.maps.LatLngBounds(), n=0;
+  Object.keys(surv.map).forEach(function(k){ var it=surv.map[k]; if(it.runId!==runId) return; survPts(it).forEach(function(pt){ b.extend(toLL(pt)); n++; }); });
+  if(!n) return toast('ไม่พบเส้นทางนี้บนแผนที่ (อาจถูกลบหรือยังไม่ได้ซิงก์)','warn');
+  if(!surv.on){ surv.on=true; survDraw(); }
+  map.fitBounds(b,60); if(innerWidth<760) ntfShow(false);
+}
+$('ntfBell').onclick=function(e){ e.stopPropagation(); ntfShow(!ntf.open); };
+$('ntfPanel').addEventListener('click',function(e){
+  var f=e.target.closest('[data-ntf-f]'); if(f){ ntf.filter=f.dataset.ntfF; ntfRender(); return; }
+  var a=e.target.closest('[data-ntf-act]');
+  if(a&&a.dataset.ntfAct==='read'){ ntf.list.forEach(function(x){ x.read=true; }); ntfSave(); ntfBadge(); ntfRender(); return; }
+  if(a&&a.dataset.ntfAct==='clear'){ var c=ntfCats(); ntf.list=ntf.list.filter(function(x){ return c.indexOf(x.cat)<0; }); ntfSave(); ntfBadge(); ntfRender(); return; }
+  var r=e.target.closest('[data-ntf-run]'); if(r) ntfZoomRun(r.dataset.ntfRun);
+});
+setInterval(function(){ if(ntf.open) ntfRender(); },60000);
+ntfBadge();
 function busyOn(text){ if(window.Notify) Notify.busy(true,text); }
 function busyOff(){ if(window.Notify) Notify.busy(false); }
 function newId(){
@@ -7596,6 +7734,7 @@ function closeSidePanels(keep){
   if(keep!=='pole') setSheet(false);
   if(keep!=='layers'&&panelOpen){ panelOpen=false; renderKmlPanel(); $('btnLayers').classList.remove('on'); }
   if(keep!=='settings'&&setOpen) setPanelShow(false);
+  if(keep!=='notify'&&typeof ntf!=='undefined'&&ntf&&ntf.open) ntfShow(false);
   if(keep!=='unfold'&&uf.open) ufClose();
   /* แผงสำรวจแนวสายอยู่ตำแหน่งเดียวกับแผงขวาอื่น: ย่อแผงไว้ (โหมดสำรวจยังทำงาน กดไอคอนสำรวจเพื่อเปิดกลับ) */
   if(keep!=='run'&&$('runPanel').style.display==='flex') runPanelShow(false);

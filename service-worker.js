@@ -1,5 +1,5 @@
 /* Static shell cache only. API, Google Maps and photo links are not cached here. */
-const CACHE_NAME = 'pole-survey-app-copy-shell-v20';
+const CACHE_NAME = 'pole-survey-app-copy-shell-v21';
 const SHELL = [
   './', './index.html', './config.js', './offline-bridge.js', './notify.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png'
