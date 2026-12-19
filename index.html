@@ -5641,8 +5641,8 @@ window.addEventListener('beforeunload',function(){
 document.addEventListener('visibilitychange',function(){
   if(document.visibilityState==='hidden'&&run&&runDraftReady&&!runDraftRestoring){ try{ runDraftLocalSave(); }catch(e){} }
 });
-var NTF_WRITE_FNS={saveCableStop:1,undoCableStop:1,updateSurveyedCable:1,deleteSurveyedCable:1};
-function gs(fn,args){ if(NTF_WRITE_FNS[fn]) try{ var a0=args&&args[0], rid=(a0&&typeof a0==='object')?a0.runId:args[1]; if(rid&&typeof ntf!=='undefined'&&ntf) ntf.selfRuns[String(rid)]=Date.now(); }catch(e){}
+/* จำรหัสสำรวจที่เครื่องนี้เขียน (ใช้แยกงานของเครื่องตัวเองในศูนย์แจ้งเตือน) — gs ถูกเรียกตั้งแต่ตอนโหลดหน้า จึงห้ามพึ่งตัวแปรที่ประกาศทีหลัง */
+function gs(fn,args){ if(fn==='saveCableStop'||fn==='undoCableStop'||fn==='updateSurveyedCable'||fn==='deleteSurveyedCable') try{ var a0=args&&args[0], rid=(a0&&typeof a0==='object')?a0.runId:args[1]; if(rid&&typeof ntf!=='undefined'&&ntf) ntf.selfRuns[String(rid)]=Date.now(); }catch(e){}
   return new Promise(function(res,rej){ var r=google.script.run.withSuccessHandler(res).withFailureHandler(rej); if(typeof r[fn]!=='function') return rej(new Error(fn+' is not a function')); r[fn].apply(r,args); }); }
 function optSel(list,v){ return '<option value="">เลือก</option>'+list.map(function(x){ return '<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>'; }).join(''); }
 function runCable(no){ return run&&run.cables.filter(function(c){return c.no===no})[0]; }
