@@ -2524,7 +2524,7 @@ function survDrawOne(k){
   if(!it||!surv.on||!map||(sed&&sed.key===k)) return;
   var pts=survPts(it); if(!routeHasDistinctPoints(pts)) return;
   /* clickable:false = แตะทะลุเส้นไปถึงแผนที่ เพื่อปักหมุด/เลือกเสาได้ตามปกติ (เสาอยู่บนแนวเส้นพอดี) */
-  surv.pl[k]=new google.maps.Polyline({map:map,path:pts.map(toLL),strokeColor:ownerColor(it.owner),strokeOpacity:.8,strokeWeight:4,zIndex:8,clickable:!!surv.edit});
+  surv.pl[k]=new google.maps.Polyline({map:map,path:pts.map(toLL),strokeColor:ownerColor(it.owner),strokeOpacity:.8,strokeWeight:4,zIndex:8,clickable:!!surv.edit&&(getRole()!=='user'||cableIsMine(it))});
   if(surv.edit) surv.pl[k].addListener('click',function(){ sedOpen(k); });
 }
 function survDraw(){ survClear(); if(!surv.on) return; Object.keys(surv.map).forEach(survDrawOne); }
@@ -2567,8 +2567,25 @@ function sedErr(err){
   else if(m.indexOf('รหัสเข้าใช้งาน')>-1){ setCode(''); m='รหัสเข้าใช้งานไม่ถูกต้อง กดอีกครั้งเพื่อกรอกรหัสใหม่'; askCode('กรอกรหัสเข้าใช้งาน'); }
   toast(m,true);
 }
+/* ---------- สิทธิ์แก้/ลบสายที่บันทึกแล้ว ----------
+   แอดมิน: ทุกสาย · ผู้ทดลองใช้: เฉพาะสายที่บันทึกจากเครื่องนี้
+   (เซิร์ฟเวอร์ v10 ตรวจซ้ำจาก cable_summaries.created_dev · ถ้ายังไม่มีข้อมูลเจ้าของ ใช้รายการรหัสสำรวจที่เครื่องนี้เคยบันทึก) */
+function cableIsMine(it){
+  if(!it) return false;
+  var me=''; try{ me=runDevId(); }catch(e){}
+  if(it.dev) return it.dev===me;
+  return typeof ntf!=='undefined'&&ntf&&!!ntf.selfRuns[it.runId];
+}
+function canEditCable(it,act){
+  if(!getCode()){ showLogin(''); return false; }
+  if(getRole()!=='user') return true;
+  if(cableIsMine(it)) return true;
+  toast((act||'แก้ไข')+'ได้เฉพาะเส้นทางที่คุณบันทึกจากเครื่องนี้ — เส้นทางของคนอื่นให้แอดมินดำเนินการ','warn');
+  return false;
+}
 function sedOpen(key){
   var it=surv.map[key];
+  if(it&&!canEditCable(it)) return;
   if(sed&&sed.ext&&sed.ext.active) return toast('กำลังลากเส้นต่ออยู่ กรุณาบันทึกหรือยกเลิกเส้นต่อก่อนเลือกสายอื่น',true);
   if(!it||!map) return toast('ไม่พบข้อมูลสายนี้ — ลองกด "โหลดใหม่" ในแผงชั้นข้อมูล',true);
   if(run&&!run.done&&run.id===it.runId) return toast('สายนี้อยู่ในรอบสำรวจที่กำลังทำ — แก้ได้ที่การ์ดสายในแท็บสำรวจแนวสาย',true);
@@ -2873,7 +2890,7 @@ function sedSave(){
 async function sedDelete(){
   if(!sed||sed.busy) return; var it=sed.it, key=sed.key;
   if(!await askBox('ลบสาย '+it.no+' ของเส้นทาง "'+it.runName+'" ?\n(แถวจะถูกเก็บในฐานข้อมูลด้วยสถานะ "ลบแล้ว" และหายจากแผนที่ทุกเครื่อง)')) return;
-  if(!adminCode()) return;
+  if(!canEditCable(it,'ลบ')) return;
   sed.busy=true; sedRender();
   gs('deleteSurveyedCable',[getCode(),it.runId,it.no]).then(function(){
     delete surv.map[key]; histCache={}; sedClose(); toast('ลบสาย '+it.no+' แล้ว'); renderKmlPanel(); survSync();
@@ -3077,12 +3094,14 @@ $('sedPanel').addEventListener('change',function(e){
 function editRouteRender(){
   if(!$('editRouteList')) return;
   var q=String($('editRouteQ').value||'').trim().toUpperCase();
+  var mineOnly=getRole()==='user';
   var list=survList().filter(function(it){
+    if(mineOnly&&!cableIsMine(it)) return false;
     var text=[it.runName,it.owner,it.startTag,it.endTag,(it.tags||[]).join(' '),it.no,it.status].join(' ').toUpperCase();
     return !q||text.indexOf(q)>=0;
   }).sort(function(a,b){ return (b.t||0)-(a.t||0); });
   $('editRouteCount').textContent='('+list.length+')';
-  $('editRouteStatus').textContent='แตะเส้นบนแผนที่เพื่อเปิดการแก้ไข หรือเลือกเส้นจากรายการนี้ · โหลดทั้งหมด '+Object.keys(surv.map).length+' สาย';
+  $('editRouteStatus').textContent='แตะเส้นบนแผนที่เพื่อเปิดการแก้ไข หรือเลือกเส้นจากรายการนี้ · โหลดทั้งหมด '+Object.keys(surv.map).length+' สาย'+(mineOnly?' · แสดงเฉพาะเส้นทางที่คุณบันทึกจากเครื่องนี้':'');
   if(!list.length){ $('editRouteList').innerHTML='<div class="hint" style="padding:10px">ไม่พบเส้นทางที่ตรงกับคำค้น — ลองล้างคำค้นหรือกดโหลดข้อมูลใหม่</div>'; return; }
   $('editRouteList').innerHTML=list.map(function(it){
     var key=encodeURIComponent(it.runId+'|'+it.no), tags=it.tags||[];
@@ -3548,7 +3567,7 @@ async function ufDelete(){
   }
   if(run&&!run.done&&run.id===it.runId) return toast('สายนี้อยู่ในรอบสำรวจที่กำลังทำ — ลบได้ที่การ์ดสายในแท็บสำรวจแนวสาย',true);
   if(!await askBox('ลบสาย '+it.no+' ของเส้นทาง "'+(it.name||it.runName||'')+'" ?\n('+(it.startTag||'')+' → '+(ufEnded(it)?(it.endTag||''):'ยังไม่สิ้นสุด')+' · '+it.tags.length+' เสา)\nแถวจะถูกเก็บในฐานข้อมูลด้วยสถานะ "ลบแล้ว" และหายจากแผนที่ทุกเครื่อง')) return;
-  if(!adminCode()) return;
+  if(!canEditCable(it,'ลบ')) return;
   var key=it.key, runId=it.runId, no=it.no;
   uf.busy=true; toast('กำลังลบสาย '+no+'…');
   gs('deleteSurveyedCable',[getCode(),runId,no]).then(function(){
@@ -5642,7 +5661,7 @@ document.addEventListener('visibilitychange',function(){
   if(document.visibilityState==='hidden'&&run&&runDraftReady&&!runDraftRestoring){ try{ runDraftLocalSave(); }catch(e){} }
 });
 /* จำรหัสสำรวจที่เครื่องนี้เขียน (ใช้แยกงานของเครื่องตัวเองในศูนย์แจ้งเตือน) — gs ถูกเรียกตั้งแต่ตอนโหลดหน้า จึงห้ามพึ่งตัวแปรที่ประกาศทีหลัง */
-function gs(fn,args){ if(fn==='saveCableStop'||fn==='undoCableStop'||fn==='updateSurveyedCable'||fn==='deleteSurveyedCable') try{ var a0=args&&args[0], rid=(a0&&typeof a0==='object')?a0.runId:args[1]; if(rid&&typeof ntf!=='undefined'&&ntf) ntf.selfRuns[String(rid)]=Date.now(); }catch(e){}
+function gs(fn,args){ if(fn==='saveCableStop'||fn==='undoCableStop'||fn==='updateSurveyedCable'||fn==='deleteSurveyedCable') try{ var dv=runDevId(); if(fn==='deleteSurveyedCable'){ if(args&&args.length<4) args=args.concat([dv]); } else if(args&&args[0]&&typeof args[0]==='object'&&!args[0].dev) args[0].dev=dv; }catch(e){} if(fn==='saveCableStop'||fn==='undoCableStop'||fn==='updateSurveyedCable'||fn==='deleteSurveyedCable') try{ var a0=args&&args[0], rid=(a0&&typeof a0==='object')?a0.runId:args[1]; if(rid&&typeof ntf!=='undefined'&&ntf) ntf.selfRuns[String(rid)]=Date.now(); }catch(e){}
   return new Promise(function(res,rej){ var r=google.script.run.withSuccessHandler(res).withFailureHandler(rej); if(typeof r[fn]!=='function') return rej(new Error(fn+' is not a function')); r[fn].apply(r,args); }); }
 function optSel(list,v){ return '<option value="">เลือก</option>'+list.map(function(x){ return '<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>'; }).join(''); }
 function runCable(no){ return run&&run.cables.filter(function(c){return c.no===no})[0]; }
@@ -7649,8 +7668,10 @@ function ntfSurvey(items){
     var del=it.status==='ลบแล้ว';
     if(del&&prev==null) return;
     var kind=del?'del':(prev==null?'new':'edit'), g=it.runId+'|'+kind;
-    if(!ntfIsAdmin()&&!ntfIsSelf(it.runId)) return; /* ผู้ใช้ทั่วไป: เก็บเฉพาะงานของเครื่องตัวเอง */
-    if(!groups[g]){ groups[g]={cat:'survey',kind:kind,runId:it.runId,runName:it.runName||'',owner:it.owner||'',nos:[],poles:0,km:0,self:ntfIsSelf(it.runId)}; order.push(g); }
+    var mine=it.dev?cableIsMine(it):ntfIsSelf(it.runId); if(mine) ntf.selfRuns[it.runId]=ntf.selfRuns[it.runId]||Date.now();
+    if(it.dev&&!mine) ntf.runDev[it.runId]=it.dev;
+    if(!ntfIsAdmin()&&!mine) return; /* ผู้ใช้ทั่วไป: เก็บเฉพาะงานของเครื่องตัวเอง */
+    if(!groups[g]){ groups[g]={cat:'survey',kind:kind,runId:it.runId,runName:it.runName||'',owner:it.owner||'',nos:[],poles:0,km:0,self:mine}; order.push(g); }
     var x=groups[g]; x.nos.push(it.no); x.poles+=Number(it.poles)||0; x.km+=Number(it.km)||0;
   });
   if(first){ ntf.seeded=true; ntfSave(); return; }

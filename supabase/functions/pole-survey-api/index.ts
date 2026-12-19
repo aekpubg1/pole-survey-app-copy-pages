@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 /*
  * pole-survey-api — API ของหน้าเว็บสำรวจสายสื่อสาร (GitHub Pages) บน Supabase
  * รูปแบบคำขอ: POST { method, args } เหมือน google.script.run ของ Apps Script
+ * v10: เจ้าของสาย (cable_summaries.created_dev) — ผู้ทดลองใช้แก้/ลบได้เฉพาะสายของเครื่องตัวเอง
  * v9: หน้า login + รหัส 2 ระดับ (แอดมิน / ผู้ทดลองใช้) — checkCode คืน { role }
  * v2: รองรับคำสั่งของหน้าเว็บ Apps Script v97 (getPolesPacked, RD03/RD05, heartbeat,
  *     งานค้างแยกตามเครื่อง, undoCableStop) และยังรองรับหน้าเว็บรุ่นก่อน
@@ -57,8 +58,16 @@ function suppliedCode(method: string, args: any[]) {
 }
 /* v9: ทุกคำสั่งต้องใช้รหัส — มี 2 ระดับ
    admin = app_settings.access_code_sha256 (ใช้ได้ทุกอย่าง)
-   user  = app_settings.user_code_sha256   (ผู้ทดลองใช้: ห้ามอัปโหลดเสา/RD และห้ามลบสาย) */
-const ADMIN_ONLY = new Set<string>(["importPoles", "importRdData", "deleteSurveyedCable"]);
+   user  = app_settings.user_code_sha256   (ผู้ทดลองใช้: ห้ามอัปโหลดเสา/RD · แก้/ลบสายได้เฉพาะสายที่บันทึกจากเครื่องตัวเอง)
+   v10: cable_summaries.created_dev = รหัสเครื่องที่บันทึกสายนั้นครั้งแรก (ต้องรัน supabase/sql/2026-12-19_created_dev.sql ก่อน) */
+const ADMIN_ONLY = new Set<string>(["importPoles", "importRdData"]);
+function devOf(v: unknown) { return String(v ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40); }
+/* ผู้ทดลองใช้แก้/ลบได้เฉพาะสายที่เครื่องตัวเองบันทึกไว้ (สายเก่าที่ไม่มีเจ้าของ = แอดมินเท่านั้น) */
+function assertCableOwner(role: string, old: any, dev: string, what: string) {
+  if (role !== "user") return;
+  const owner = String(old?.created_dev ?? "");
+  if (!owner || !dev || owner !== dev) throw new Error("สิทธิ์ไม่พอ: " + what + "ได้เฉพาะสายที่บันทึกจากเครื่องนี้ (สายอื่นให้แอดมินดำเนินการ)");
+}
 async function settingHash(db: any, key: string) {
   const { data, error } = await db.from("app_settings").select("value").eq("key", key).maybeSingle();
   if (error) throw error;
@@ -341,7 +350,7 @@ async function continuationName(db: any, r: any, fallback: string) {
   }
   return String(r.contFrom ?? fallback ?? "");
 }
-async function upsertSummaries(db: any, runId: string, runName: string, summaries: any[], currentTag: string) {
+async function upsertSummaries(db: any, runId: string, runName: string, summaries: any[], currentTag: string, dev = "") {
   for (const r of summaries) {
     const lineNo = Number(r.no) || 1;
     const { data: old, error: readError } = await db.from("cable_summaries").select("*").eq("run_id", runId).eq("line_no", lineNo).maybeSingle();
@@ -364,8 +373,12 @@ async function upsertSummaries(db: any, runId: string, runName: string, summarie
       start_lat: toNullable(r.startLat), start_lon: toNullable(r.startLon), end_lat: ended ? toNullable(r.endLat) : null,
       end_lon: ended ? toNullable(r.endLon) : null, started_at: startedAt, updated_at: new Date().toISOString(),
       status: String(r.status ?? "กำลังสำรวจ"), photo_count: Number(r.photos) || photoKeys.length,
-    };
-    const { error } = await db.from("cable_summaries").upsert(row, { onConflict: "run_id,line_no" });
+    } as any;
+    const ownerDev = String(old?.created_dev ?? "") || dev;
+    if (ownerDev) row.created_dev = ownerDev;
+    let { error } = await db.from("cable_summaries").upsert(row, { onConflict: "run_id,line_no" });
+    /* ยังไม่ได้เพิ่มคอลัมน์ created_dev: บันทึกต่อได้โดยไม่เก็บเจ้าของ */
+    if (error && /created_dev/.test(String(error.message ?? ""))) { delete row.created_dev; ({ error } = await db.from("cable_summaries").upsert(row, { onConflict: "run_id,line_no" })); }
     if (error) throw error;
     const keysForStatus = storageKeysFrom(Array.isArray(r.photoUrls) ? r.photoUrls : []);
     if (keysForStatus.length) {
@@ -377,7 +390,7 @@ async function upsertSummaries(db: any, runId: string, runName: string, summarie
 async function saveCableStop(db: any, p: any) {
   const runId = String(p.runId ?? "").trim();
   if (!runId) throw new Error("ไม่พบรหัสสำรวจ กรุณาเริ่มรอบสำรวจใหม่");
-  await upsertSummaries(db, runId, String(p.runName ?? ""), Array.isArray(p.summaries) ? p.summaries : [], String(p.tag ?? "").trim());
+  await upsertSummaries(db, runId, String(p.runName ?? ""), Array.isArray(p.summaries) ? p.summaries : [], String(p.tag ?? "").trim(), devOf(p.dev));
   const newKeys = storageKeysFrom(p.newPhotoUrls ?? []);
   if (newKeys.length) {
     const { error } = await db.from("pole_photos").update({ run_id: runId, status: "บันทึกเส้นทางแล้ว" }).in("storage_key", newKeys);
@@ -425,7 +438,7 @@ async function getSurveyedChanges(db: any, sinceInput: unknown) {
       startTag: String(r.start_tag ?? tags[0] ?? ""), endTag: String(r.end_tag ?? ""), status: String(r.status ?? ""),
       km: Number(r.distance_km) || 0, tags, a: r.start_lat == null || r.start_lon == null ? null : [Number(r.start_lat), Number(r.start_lon)],
       z: r.end_lat == null || r.end_lon == null ? null : [Number(r.end_lat), Number(r.end_lon)],
-      t: new Date(r.updated_at).getTime(), poles: Number(r.pole_count) || tags.length,
+      t: new Date(r.updated_at).getTime(), poles: Number(r.pole_count) || tags.length, dev: String(r.created_dev ?? ""),
     };
   });
   const { data: st, error: stateError } = await db.from("app_state").select("survey_version").eq("id", 1).maybeSingle();
@@ -466,11 +479,12 @@ async function getCablesAtPole(db: any, tagInput: unknown, excludeRunId: unknown
   }
   return out;
 }
-async function updateSurveyedCable(db: any, p: any) {
+async function updateSurveyedCable(db: any, p: any, role = "admin") {
   const runId = String(p.runId ?? ""), lineNo = Number(p.no);
   const { data: old, error: readError } = await db.from("cable_summaries").select("*").eq("run_id", runId).eq("line_no", lineNo).maybeSingle();
   if (readError) throw readError;
   if (!old) throw new Error("ไม่พบสายนี้ในฐานข้อมูล (อาจถูกลบไปแล้ว)");
+  assertCableOwner(role, old, devOf(p.dev), "แก้ไข");
   const ended = !!p.ended;
   const tags = normTags(p.tags ?? old.tags_json);
   const toNullable = (v: unknown) => Number.isFinite(Number(v)) && v !== "" && v != null ? Number(v) : null;
@@ -487,8 +501,14 @@ async function updateSurveyedCable(db: any, p: any) {
   await updateSurveyState(db);
   return { ok: true, status: updated.status, updatedAt: Date.now() };
 }
-async function deleteSurveyedCable(db: any, runIdInput: unknown, lineInput: unknown) {
+async function deleteSurveyedCable(db: any, runIdInput: unknown, lineInput: unknown, role = "admin", devInput: unknown = "") {
   const runId = String(runIdInput ?? ""), lineNo = Number(lineInput);
+  if (role === "user") {
+    const { data: old, error: readError } = await db.from("cable_summaries").select("*").eq("run_id", runId).eq("line_no", lineNo).maybeSingle();
+    if (readError) throw readError;
+    if (!old) throw new Error("ไม่พบสายนี้ในฐานข้อมูล");
+    assertCableOwner(role, old, devOf(devInput), "ลบ");
+  }
   const { data, error } = await db.from("cable_summaries").update({ status: "ลบแล้ว", updated_at: new Date().toISOString() }).eq("run_id", runId).eq("line_no", lineNo).select("run_id").maybeSingle();
   if (error) throw error;
   if (!data) throw new Error("ไม่พบสายนี้ในฐานข้อมูล");
@@ -707,8 +727,8 @@ async function compat(db: any, method: string, args: any[]) {
     }
     case "getRoutePhotos": return await getRoutePhotos(db, args[1]);
     case "getCablesAtPole": return await getCablesAtPole(db, args[1], args[2]);
-    case "updateSurveyedCable": return await updateSurveyedCable(db, args[0] ?? {});
-    case "deleteSurveyedCable": return await deleteSurveyedCable(db, args[1], args[2]);
+    case "updateSurveyedCable": return await updateSurveyedCable(db, args[0] ?? {}, role);
+    case "deleteSurveyedCable": return await deleteSurveyedCable(db, args[1], args[2], role, args[3]);
     case "saveRouteKml": return await saveRouteKml(db, args);
     case "saveRouteDraft": return await putDraft(db, "route", "route", String(args[1] ?? ""));
     case "loadRouteDraft": return await getDraft(db, "route", "route");
