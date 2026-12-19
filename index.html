@@ -4455,12 +4455,14 @@ function finishRoute(){
   r.poly.setOptions({strokeColor:ownerColor(owner),strokeWeight:4,strokeOpacity:.85,zIndex:10,clickable:true});
   r.poly.addListener('click',function(e){ infoWin.setContent('<div style="font:14px sans-serif;max-width:240px">'+routeInfoHtml(r)+'</div>'); infoWin.setPosition(e.latLng); infoWin.open(map); });
   routes.push(r);
+  ntfRoute('route','บันทึกเส้นทาง "'+r.name+'"',r);
   curRoute={tags:[],pts:[],steps:[],poly:null}; $('rpName').value='';
   routeRefresh(); return true;
 }
 function routeUndoLast(){
   if(!routes.length) return toast('ยังไม่มีเส้นทางที่บันทึกไว้ให้ย้อนกลับ',true);
   var r=routes.pop(), more=0, batch=r.batch;
+  ntfRoute('routeDel','ย้อนกลับเส้นทาง "'+r.name+'"',r);
   if(r.poly) r.poly.setMap(null);
   if(batch) while(routes.length&&routes[routes.length-1].batch===batch){ var q=routes.pop(); if(q.poly) q.poly.setMap(null); more++; }
   routeRefresh();
@@ -4488,7 +4490,7 @@ function renderRoutePanel(){
 $('rpList').addEventListener('click',function(e){
   var z=e.target.dataset.rz, d=e.target.dataset.rd;
   if(z!==undefined){ var b=new google.maps.LatLngBounds(); routes[+z].pts.forEach(function(q){b.extend(toLL(q))}); map.fitBounds(b,60); }
-  if(d!==undefined){ routes[+d].poly.setMap(null); routes.splice(+d,1); routeRefresh(); }
+  if(d!==undefined){ ntfRoute('routeDel','ลบเส้นทาง "'+routes[+d].name+'"',routes[+d]); routes[+d].poly.setMap(null); routes.splice(+d,1); routeRefresh(); }
 });
 
 /* ---- สร้างไฟล์ KML ตามรูปแบบเดียวกับงานเส้นทางสายสื่อสาร (Folder ตามเจ้าของ, จุดเริ่มต้น/สิ้นสุด) ---- */
@@ -4536,6 +4538,7 @@ $('rpDrive').onclick=function(){
   btnBusy(btn); saveBegin();
   google.script.run.withSuccessHandler(function(url){
     btnDone(btn,true,'บันทึก KML ลง Supabase'); saveEnd(true); lastKmlLink=url; renderRoutePanel();
+    ntfLocal('kml','บันทึกไฟล์ KML ลง Supabase แล้ว',list.length+' เส้นทาง · '+list.reduce(function(n,r){ return n+r.tags.length; },0)+' เสา',ntfBBox([].concat.apply([],list.map(function(r){ return r.pts||[]; }))));
     toast('บันทึกไฟล์ KML ลง Supabase แล้ว ('+list.length+' เส้นทาง)');
   }).withFailureHandler(function(err){
     btnDone(btn,false,'บันทึก KML ลง Supabase'); saveEnd(false);
@@ -5212,7 +5215,9 @@ function draftSaveDrive(){
   bs.forEach(function(b){ btnBusy(b); }); saveBegin();
   google.script.run.withSuccessHandler(function(t){
     draftBusy=false; bs.forEach(function(b){ btnDone(b,true,'บันทึกแบบร่างลง Supabase'); }); saveEnd(true);
-    setDraftInfo('แบบร่างบน Supabase บันทึกเมื่อ '+t); toast('บันทึกแบบร่างลง Supabase แล้ว');
+    setDraftInfo('แบบร่างบน Supabase บันทึกเมื่อ '+t);
+    ntfLocal('kml','บันทึกแบบร่างลง Supabase แล้ว',routes.length+' เส้นทาง'+(skPts().length?' + เส้นร่าง':''),null);
+    toast('บันทึกแบบร่างลง Supabase แล้ว');
   }).withFailureHandler(function(err){ bs.forEach(function(b){ btnDone(b,false,'บันทึกแบบร่างลง Supabase'); }); saveEnd(false); draftFail(err); }).saveRouteDraft(getCode(),JSON.stringify(d));
 }
 function draftLoadDrive(){
@@ -7533,7 +7538,7 @@ function toast(t,err){
   }else if(!type&&/สำเร็จ|เรียบร้อย|บันทึก.{0,40}แล้ว|อัปโหลด.{0,40}แล้ว|กู้คืน.{0,40}แล้ว|คัดลอกแล้ว/.test(msg)) type='success';
   try{
     if(type==='error') ntfAdd({cat:'error',kind:'error',title:String(t==null?'':t)});
-    else if(type==='success'&&!/คัดลอก/.test(msg)) ntfAdd({cat:'mine',kind:'ok',title:msg,read:true});
+    else if(type==='success'&&!/คัดลอก/.test(msg)){ if(ntf.skipNext&&Date.now()-ntf.skipNext<1500) ntf.skipNext=0; else ntfAdd({cat:'mine',kind:'ok',title:msg,read:true}); }
   }catch(e){}
   var ms=type==='error'?(ntfIsAdmin()?7000:4500):(msg.length>60?4800:3200);
   if(window.Notify) Notify.toast(msg,{type:type,ms:ms});
@@ -7574,6 +7579,21 @@ function ntfMarkSelf(){
   try{ if(typeof run!=='undefined'&&run&&run.id) ntf.selfRuns[run.id]=now; }catch(e){}
   try{ if(typeof sed!=='undefined'&&sed&&sed.it&&sed.it.runId) ntf.selfRuns[sed.it.runId]=now; }catch(e){}
 }
+function ntfBBox(pts){
+  var b=null; (pts||[]).forEach(function(q){ var la=+q[0], lo=+q[1]; if(!isFinite(la)||!isFinite(lo)) return;
+    if(!b) b=[la,lo,la,lo]; else { b[0]=Math.min(b[0],la); b[1]=Math.min(b[1],lo); b[2]=Math.max(b[2],la); b[3]=Math.max(b[3],lo); } });
+  return b;
+}
+/* งานของเครื่องนี้ (ลากเส้นทาง/ลบ/บันทึก KML/แบบร่าง) — นับเป็นรายการใหม่บนกระดิ่ง */
+function ntfLocal(kind,title,sub,bbox){
+  if(typeof ntf==='undefined'||!ntf) return;
+  ntf.skipNext=Date.now();
+  ntfAdd({cat:'mine',kind:kind,title:title,sub:sub||'',bbox:bbox||null,read:false});
+}
+function ntfRoute(kind,title,r){
+  if(!r) return;
+  ntfLocal(kind,title,(r.tags?r.tags.length:0)+' เสา · '+(Number(r.km)||0).toFixed(2)+' กม.'+(r.owner?' · '+r.owner:'')+(r.tags&&r.tags.length?' · '+r.tags[0]+' → '+r.tags[r.tags.length-1]:''),kind==='routeDel'?null:ntfBBox(r.pts));
+}
 function ntfIsSelf(runId){ var t=ntf.selfRuns[runId]; return !!t&&Date.now()-t<5*60000; }
 function ntfSurvey(items){
   var first=!ntf.seeded, groups={}, order=[];
@@ -7595,7 +7615,7 @@ function ntfSurvey(items){
     x.nos.sort(function(a,b){ return a-b; });
     x.title=verb+' '+n+' เส้น'+(x.self?' (เครื่องนี้)':'');
     x.sub='เส้นทาง "'+(x.runName||x.runId)+'" · สาย '+x.nos.join(', ')+(x.owner?' · '+x.owner:'')+(x.kind!=='del'&&x.poles?' · '+x.poles+' เสา':'')+(x.kind!=='del'&&x.km?' · '+x.km.toFixed(2)+' กม.':'');
-    x.read=x.self; if(!x.self) others++;
+    x.read=false; if(!x.self) others++;
     ntfAdd(x);
   });
   if(others&&!ntf.open&&Date.now()-ntf.toastT>8000){ ntf.toastT=Date.now(); if(window.Notify) Notify.toast('มีการแจ้งเตือนใหม่ '+others+' รายการ — แตะกระดิ่งด้านบนเพื่อดู',{ms:3500}); }
@@ -7612,7 +7632,7 @@ function ntfAgo(at){
   if(s<86400) return Math.floor(s/3600)+' ชม.ที่แล้ว';
   var d=new Date(at); return d.getDate()+'/'+(d.getMonth()+1)+' '+z2(d.getHours())+':'+z2(d.getMinutes());
 }
-var NTF_IC={new:['#1f8a4c','+'],edit:['#1a73e8','✎'],del:['#c0392b','−'],ok:['#4b2a86','✓'],error:['#b3261e','!']};
+var NTF_IC={route:['#2a9d8f','↗'],routeDel:['#c0392b','−'],kml:['#4b2a86','⇪'],new:['#1f8a4c','+'],edit:['#1a73e8','✎'],del:['#c0392b','−'],ok:['#4b2a86','✓'],error:['#b3261e','!']};
 function ntfRender(){
   var p=$('ntfPanel'), admin=ntfIsAdmin(), all=ntfVisible();
   var chips=[['all','ทั้งหมด'],['survey','งานสำรวจ'],['mine','เครื่องนี้']].concat(admin?[['error','ข้อผิดพลาด']]:[]);
@@ -7622,11 +7642,11 @@ function ntfRender(){
     '<div class="ntfrole">'+(admin?'มุมมองแอดมิน: งานสำรวจของทุกเครื่อง · ประวัติเครื่องนี้ · ข้อผิดพลาดแบบละเอียด':'ผู้ใช้ทั่วไป: งานสำรวจของทุกเครื่อง · ประวัติเครื่องนี้')+'</div>'+
     '<div class="ntfchips">'+chips.map(function(c){ var n=(c[0]==='all'?all:all.filter(function(x){ return x.cat===c[0]; })).filter(function(x){ return !x.read; }).length;
       return '<button type="button" data-ntf-f="'+c[0]+'" class="'+(ntf.filter===c[0]?'on':'')+'">'+c[1]+(n?' ('+n+')':'')+'</button>'; }).join('')+'</div>';
-  if(!rows.length) h+='<div class="ntfempty">ยังไม่มีการแจ้งเตือน'+(ntf.filter==='all'?'<br>เมื่อมีการบันทึก แก้ไข หรือลบสายจากเครื่องใดก็ตาม จะแสดงที่นี่':'')+'</div>';
+  if(!rows.length) h+='<div class="ntfempty">ยังไม่มีการแจ้งเตือน'+(ntf.filter==='all'?'<br>งานสำรวจสาย (บันทึก/แก้ไข/ลบ) จากทุกเครื่อง และงานลากเส้นทาง/บันทึก KML/แบบร่างของเครื่องนี้ จะแสดงที่นี่':'')+'</div>';
   h+=rows.slice(0,100).map(function(x){
-    var ic=NTF_IC[x.kind]||NTF_IC.ok, go=x.cat==='survey'&&x.kind!=='del'&&x.runId;
+    var ic=NTF_IC[x.kind]||NTF_IC.ok, go=(x.cat==='survey'&&x.kind!=='del'&&x.runId)||(x.bbox&&x.bbox.length===4);
     var title=x.cat==='error'?'ข้อผิดพลาด':x.title, sub=x.cat==='error'?x.title:(x.sub||'');
-    return '<div class="ntfrow'+(x.read?'':' unread')+(go?' go':'')+'"'+(go?' data-ntf-run="'+esc(x.runId)+'"':'')+'>'+
+    return '<div class="ntfrow'+(x.read?'':' unread')+(go?' go':'')+'"'+(go?(x.runId?' data-ntf-run="'+esc(x.runId)+'"':' data-ntf-id="'+esc(x.id)+'"'):'')+'>'+
       '<span class="ic" style="background:'+ic[0]+'">'+ic[1]+'</span>'+
       '<span class="tx"><b>'+esc(title)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</span>'+
       '<span class="tm">'+esc(ntfAgo(x.at))+'</span></div>';
@@ -7656,7 +7676,9 @@ $('ntfPanel').addEventListener('click',function(e){
   var a=e.target.closest('[data-ntf-act]');
   if(a&&a.dataset.ntfAct==='read'){ ntf.list.forEach(function(x){ x.read=true; }); ntfSave(); ntfBadge(); ntfRender(); return; }
   if(a&&a.dataset.ntfAct==='clear'){ var c=ntfCats(); ntf.list=ntf.list.filter(function(x){ return c.indexOf(x.cat)<0; }); ntfSave(); ntfBadge(); ntfRender(); return; }
-  var r=e.target.closest('[data-ntf-run]'); if(r) ntfZoomRun(r.dataset.ntfRun);
+  var r=e.target.closest('[data-ntf-run]'); if(r){ ntfZoomRun(r.dataset.ntfRun); return; }
+  var bb=e.target.closest('[data-ntf-id]'); if(bb){ var it=ntf.list.filter(function(x){ return x.id===bb.dataset.ntfId; })[0];
+    if(it&&it.bbox&&map&&window.google){ var g=new google.maps.LatLngBounds(); g.extend(toLL([it.bbox[0],it.bbox[1]])); g.extend(toLL([it.bbox[2],it.bbox[3]])); map.fitBounds(g,60); if(innerWidth<760) ntfShow(false); } }
 });
 setInterval(function(){ if(ntf.open) ntfRender(); },60000);
 ntfBadge();
