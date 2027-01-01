@@ -1,8 +1,11 @@
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
+import { newCode, normCode, openCode, sealCode, sha256 } from "./codes.ts";
+import { errorMessage, normTags, randomId, safeName, thaiDate } from "./util.ts";
 
 /*
  * pole-survey-api — API ของหน้าเว็บสำรวจสายสื่อสาร (GitHub Pages) บน Supabase
  * รูปแบบคำขอ: POST { method, args } เหมือน google.script.run ของ Apps Script
+ * v13: แอดมินเปิดดูรหัสปัจจุบันของผู้ใช้ได้ (codes.ts)
  * v12: รหัสแยกรายคน (app_users) + ผู้บันทึก/ผู้แก้ไขของข้อมูลทุกชนิด (ประวัติรุ่นก่อนดูใน git)
  */
 const BUCKET = "pole-survey-app-files";
@@ -25,30 +28,6 @@ function json(data: unknown, status = 200) {
     headers: { ...corsHeaders, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
   });
 }
-function errorMessage(e: unknown) {
-  if (e instanceof Error) return e.message;
-  if (e && typeof e === "object" && "message" in (e as any)) return String((e as any).message);
-  return String(e);
-}
-function normTags(value: unknown): string[] {
-  if (Array.isArray(value)) return value.map((v) => String(v && typeof v === "object" ? (v as any).tag ?? "" : v ?? "").trim()).filter(Boolean);
-  return String(value ?? "").split(",").map((v) => v.trim()).filter(Boolean);
-}
-function safeName(value: unknown) {
-  return String(value ?? "file").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 100) || "file";
-}
-function randomId() { return Date.now().toString(36) + "-" + crypto.randomUUID().slice(0, 12); }
-function thaiDate(value: string | Date) {
-  const d = new Date(value);
-  if (!Number.isFinite(d.getTime())) return String(value ?? "");
-  const f = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Bangkok", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
-  const parts = Object.fromEntries(f.formatToParts(d).map((p) => [p.type, p.value]));
-  return parts.day + "/" + parts.month + "/" + (Number(parts.year) + 543) + " " + parts.hour + ":" + parts.minute + ":" + parts.second;
-}
-async function sha256(value: string) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
-}
 function suppliedCode(method: string, args: any[]) {
   if (["saveSurvey", "saveCableStop", "updateSurveyedCable", "undoCableStop"].includes(method)) return String(args[0]?.code ?? "");
   return String(args[0] ?? "");
@@ -57,7 +36,7 @@ function suppliedCode(method: string, args: any[]) {
    admin = app_settings.access_code_sha256 (รหัสแอดมินหลัก) หรือผู้ใช้ใน app_users ที่ role = admin
    user  = ผู้ใช้ใน app_users (รหัสส่วนตัว) หรือ app_settings.user_code_sha256 (รหัสผู้ทดลองใช้เดิมที่ใช้ร่วมกัน ปิดได้ด้วย user_code_disabled)
    ต้องรัน supabase/sql/2026-12-19_created_dev.sql และ 2027-01-01_user_accounts.sql ก่อน deploy */
-const ADMIN_ONLY = new Set<string>(["importPoles", "importRdData", "listUsers", "createUser", "updateUser", "resetUserCode", "setSharedCode"]);
+const ADMIN_ONLY = new Set<string>(["importPoles", "importRdData", "listUsers", "createUser", "updateUser", "resetUserCode", "getUserCode", "setSharedCode"]);
 const NO_RECORDER = "ไม่ระบุผู้บันทึก";
 /* ผู้เรียก API: uid = app_users.id ("admin" = รหัสแอดมินหลัก, "" = รหัสผู้ทดลองใช้ที่ใช้ร่วมกัน ระบุตัวคนไม่ได้) */
 type Actor = { role: "admin" | "user"; uid: string; name: string };
@@ -124,10 +103,12 @@ async function authorize(db: any, method: string, args: any[]): Promise<Actor> {
   let actor: Actor | null = null;
   if (h === adminHash) actor = { role: "admin", uid: "admin", name: "แอดมิน" };
   if (!actor) {
-    const { data, error } = await db.from("app_users").select("id,name,role,active").eq("code_sha256", await sha256(normCode(supplied))).maybeSingle();
+    const { data, error } = await db.from("app_users").select("id,name,role,active,code_enc").eq("code_sha256", await sha256(normCode(supplied))).maybeSingle();
     if (error) throw error;
     if (data) {
       if (!data.active) throw new Error("รหัสเข้าใช้งานนี้ถูกปิดแล้ว กรุณาติดต่อแอดมิน");
+      /* ผู้ใช้ที่ได้รหัสก่อน v13: เก็บรหัสแบบเข้ารหัสเมื่อเข้าใช้งานครั้งแรกหลังอัปเดต */
+      if (!data.code_enc) await db.from("app_users").update({ code_enc: await sealCode(String(data.id), normCode(supplied)) }).eq("id", data.id).is("code_enc", null);
       actor = { role: data.role === "admin" ? "admin" : "user", uid: String(data.id), name: String(data.name) };
     }
   }
@@ -141,14 +122,6 @@ async function authorize(db: any, method: string, args: any[]): Promise<Actor> {
 }
 
 /* ---------- ผู้ใช้รายคน ---------- */
-function normCode(v: string) { return v.toUpperCase().replace(/[\s-]+/g, ""); }
-/* รหัส 8 ตัว ไม่มีตัวที่อ่านสับสน (I L O 0 1) — เก็บในฐานข้อมูลเฉพาะค่า SHA-256 จึงเปิดดูย้อนหลังไม่ได้ */
-function newCode() {
-  const abc = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", max = 256 - (256 % abc.length);
-  let out = "";
-  while (out.length < 8) for (const b of crypto.getRandomValues(new Uint8Array(16))) if (b < max && out.length < 8) out += abc[b % abc.length];
-  return out;
-}
 function userName(v: unknown) {
   const n = String(v ?? "").replace(/[\u0000-\u001f<>]/g, "").replace(/\s+/g, " ").trim();
   if (!n || n.length > 60) throw new Error("กรุณากรอกชื่อผู้ใช้ 1-60 ตัวอักษร");
@@ -179,7 +152,7 @@ async function listUsers(db: any, actor: Actor) {
 }
 async function createUser(db: any, p: any) {
   const code = newCode(), id = "u_" + crypto.randomUUID().replace(/-/g, "").slice(0, 12), name = userName(p?.name);
-  const { error } = await db.from("app_users").insert({ id, name, role: p?.role === "admin" ? "admin" : "user", code_sha256: await sha256(code), active: true });
+  const { error } = await db.from("app_users").insert({ id, name, role: p?.role === "admin" ? "admin" : "user", code_sha256: await sha256(code), code_enc: await sealCode(id, code), active: true });
   if (error) throw userWriteError(error);
   return { ok: true, id, name, code };
 }
@@ -196,11 +169,20 @@ async function updateUser(db: any, actor: Actor, idInput: unknown, p: any) {
   return { ok: true };
 }
 async function resetUserCode(db: any, idInput: unknown) {
-  const code = newCode();
-  const { data, error } = await db.from("app_users").update({ code_sha256: await sha256(code) }).eq("id", String(idInput ?? "")).select("name").maybeSingle();
+  const code = newCode(), id = String(idInput ?? "");
+  const { data, error } = await db.from("app_users").update({ code_sha256: await sha256(code), code_enc: await sealCode(id, code) }).eq("id", id).select("name").maybeSingle();
   if (error) throw error;
   if (!data) throw new Error("ไม่พบผู้ใช้นี้");
   return { ok: true, name: String(data.name), code };
+}
+/* เปิดดูรหัสปัจจุบัน: ส่งทีละคนเมื่อแอดมินกดดู ไม่ส่งรวมไปกับรายชื่อ · รหัสของแอดมินคนอื่นดูได้เฉพาะรหัสแอดมินหลัก */
+async function getUserCode(db: any, actor: Actor, idInput: unknown) {
+  const id = String(idInput ?? "");
+  const { data, error } = await db.from("app_users").select("id,role,code_enc").eq("id", id).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("ไม่พบผู้ใช้นี้");
+  if (data.role === "admin" && actor.uid !== "admin" && actor.uid !== id) throw new Error("สิทธิ์ไม่พอ: รหัสของแอดมินคนอื่นดูได้เฉพาะรหัสแอดมินหลัก");
+  return { code: data.code_enc ? await openCode(id, String(data.code_enc)) : "" };
 }
 async function setSharedCode(db: any, on: unknown) {
   const { error } = await db.from("app_settings").upsert({ key: "user_code_disabled", value: on ? "0" : "1", updated_at: new Date().toISOString() }, { onConflict: "key" });
@@ -876,6 +858,7 @@ async function compat(db: any, method: string, args: any[]) {
     case "createUser": return await createUser(db, args[1]);
     case "updateUser": return await updateUser(db, actor, args[1], args[2]);
     case "resetUserCode": return await resetUserCode(db, args[1]);
+    case "getUserCode": return await getUserCode(db, actor, args[1]);
     case "setSharedCode": return await setSharedCode(db, args[1]);
     case "getUserRecords": return await getUserRecords(db, actor, args[1]);
     case "getPoles": return await listAllPoles(db);

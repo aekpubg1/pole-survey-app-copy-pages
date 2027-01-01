@@ -129,6 +129,9 @@
   #userDlg .urow .nm{font-weight:700;font-size:15px}
   #userDlg .tagp{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:99px;background:#eeeaf8;color:#4b2a86;margin-left:6px}
   #userDlg .ustat{font-size:13px;color:#4a4658;margin:3px 0 6px}
+  #userDlg .ucur{font-size:13.5px;margin:2px 0 8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  #userDlg .ucur code{font:700 16px/1.4 ui-monospace,Consolas,monospace;letter-spacing:2px;user-select:all}
+  #userDlg .ucur button{padding:4px 9px;font-size:12.5px}
   #userDlg .uact{display:flex;gap:6px;flex-wrap:wrap}
   #userDlg .uact button,#userDlg .rec button{padding:6px 10px;font-size:13px}
   #userDlg .rec{padding:8px 0;border-top:1px solid #e8e4f2;font-size:13.5px;line-height:1.5;overflow-wrap:anywhere}
@@ -7961,12 +7964,18 @@ $('setPanel').addEventListener('click',function(e){
   var x=setLinks()[+b.dataset.setCopy]; if(x) copyText(x.url);
 });
 /* ---------- ผู้ใช้งานและผลงานรายคน (แอดมิน) / งานที่ฉันบันทึก (ผู้ใช้) ---------- */
-var usr={data:null,view:'',rec:null,code:null,busy:false,req:0};
+var usr={data:null,view:'',rec:null,code:null,busy:false,req:0,seen:{}}; /* seen = รหัสที่กดแสดงอยู่ (ในหน่วยความจำเท่านั้น ล้างเมื่อปิดหน้าต่าง) */
 function userErr(err){ var m=(err&&err.message)||String(err); if(m.indexOf('รหัสเข้าใช้งาน')>-1){ userDlgClose(); askCode(); return; } toast(/ยังไม่ได้รองรับ API/.test(m)?'ฝั่งเซิร์ฟเวอร์ยังไม่รองรับรหัสรายคน — ต้อง Deploy Edge Function v12 ก่อน':m,true); }
-function userDlgClose(){ $('userDlg').style.display='none'; usr.code=null; usr.req++; }
+function userDlgClose(){ $('userDlg').style.display='none'; usr.code=null; usr.seen={}; usr.req++; $('uBody').innerHTML=''; }
+function userCodeHtml(id){
+  var c=usr.seen[id], b=' data-id="'+esc(id)+'">';
+  if(c===undefined) return '<div class="ucur">รหัสปัจจุบัน: <code>••••••••</code><button type="button" class="ghost" data-u="show"'+b+'แสดง</button></div>';
+  if(!c) return '<div class="ucur">รหัสปัจจุบัน: ยังดูไม่ได้ จนกว่าเจ้าของจะเปิดแอปอีกครั้ง หรือกด "ออกรหัสใหม่" <button type="button" class="ghost" data-u="show"'+b+'ลองอีกครั้ง</button></div>';
+  return '<div class="ucur">รหัสปัจจุบัน: <code>'+esc(c)+'</code><button type="button" class="ghost" data-u="copycur"'+b+'คัดลอก</button><button type="button" class="ghost" data-u="hide"'+b+'ซ่อน</button></div>';
+}
 function userDlgOpen(){
   if(!getCode()){ showLogin(''); return; }
-  $('userDlg').style.display='flex'; usr.code=null;
+  $('userDlg').style.display='flex'; usr.code=null; usr.seen={};
   if(getRole()==='admin'){ usr.view='list'; userLoad(); } else userRecords(getUid(),'งานที่ฉันบันทึก');
   $('uClose').focus();
 }
@@ -7983,11 +7992,12 @@ function userRender(){
   $('uBack').hidden=!(admin&&usr.view==='rec');
   if(usr.view==='rec'){
     var R=usr.rec, d=R.data; $('uTitle').textContent=R.title;
-    if(R.err) h='<div class="hint" style="color:#b45309">'+esc(R.err)+'</div>';
-    else if(!d) h='<div class="hint">กำลังโหลด…</div>';
+    if(admin&&R.id&&R.id!=='admin') h=userCodeHtml(R.id);
+    if(R.err) h+='<div class="hint" style="color:#b45309">'+esc(R.err)+'</div>';
+    else if(!d) h+='<div class="hint">กำลังโหลด…</div>';
     else {
       var sec=function(t,list,max,row){ return '<h4>'+t+' ('+list.length+(list.length>=max?'+ แสดงล่าสุด':'')+')</h4>'+(list.length?list.map(row).join(''):'<div class="hint">ยังไม่มี</div>'); };
-      h=sec('สายที่สำรวจ',d.cables,300,function(x){ var on=!!surv.map[x.runId+'|'+x.no]; return '<div class="rec"><b>'+esc(x.name||('สาย '+x.no))+'</b> · '+esc(x.owner||'ไม่ระบุเจ้าของ')+'<small>'+esc(x.startTag)+' → '+esc(x.endTag||'(ยังไม่สิ้นสุด)')+' · '+x.poles+' เสา · '+x.km.toFixed(2)+' กม.</small><small>'+esc(x.status)+' · '+esc(x.time)+'</small>'+(on?'<button type="button" class="ghost" data-u="map" data-k="'+esc(x.runId+'|'+x.no)+'">ดูบนแผนที่</button>':'')+'</div>'; })+
+      h+=sec('สายที่สำรวจ',d.cables,300,function(x){ var on=!!surv.map[x.runId+'|'+x.no]; return '<div class="rec"><b>'+esc(x.name||('สาย '+x.no))+'</b> · '+esc(x.owner||'ไม่ระบุเจ้าของ')+'<small>'+esc(x.startTag)+' → '+esc(x.endTag||'(ยังไม่สิ้นสุด)')+' · '+x.poles+' เสา · '+x.km.toFixed(2)+' กม.</small><small>'+esc(x.status)+' · '+esc(x.time)+'</small>'+(on?'<button type="button" class="ghost" data-u="map" data-k="'+esc(x.runId+'|'+x.no)+'">ดูบนแผนที่</button>':'')+'</div>'; })+
         sec('รูปถ่าย',d.photos,100,function(x){ return '<div class="rec">เสา '+esc(x.tag)+'<small>'+esc(x.time)+' · '+esc(x.fileName)+'</small></div>'; })+
         sec('ข้อมูลเสา',d.surveys,100,function(x){ return '<div class="rec">เสา '+esc(x.tag)+'<small>'+esc(x.time)+(x.note?' · '+esc(x.note):'')+'</small></div>'; })+
         sec('ไฟล์เส้นทาง KML',d.kml,100,function(x){ return '<div class="rec">'+esc(x.name)+'<small>'+esc(x.owner||'ไม่ระบุเจ้าของ')+' · '+x.poles+' เสา · '+x.km.toFixed(2)+' กม. · '+esc(x.time)+'</small></div>'; });
@@ -7995,12 +8005,12 @@ function userRender(){
   } else {
     $('uTitle').textContent='ผู้ใช้งานและผลงาน';
     h='<form class="uadd" id="uAdd"><input id="uName" maxlength="60" placeholder="ชื่อ-นามสกุลผู้ใช้ใหม่" aria-label="ชื่อผู้ใช้ใหม่"><select id="uRole" aria-label="สิทธิ์"><option value="user">ผู้ใช้</option><option value="admin">แอดมิน</option></select><button type="submit"'+(usr.busy?' disabled':'')+'>เพิ่มผู้ใช้</button></form>';
-    if(usr.code) h+='<div class="ucode" role="status">รหัสเข้าใช้งานของ <b>'+esc(usr.code.name)+'</b><strong>'+esc(usr.code.code)+'</strong><button type="button" data-u="copy">คัดลอกรหัส</button><div class="hint" style="margin-top:6px">จดหรือส่งให้เจ้าของตอนนี้เลย รหัสนี้แสดงครั้งเดียว ถ้าลืมให้กด "ออกรหัสใหม่"</div></div>';
+    if(usr.code) h+='<div class="ucode" role="status">รหัสเข้าใช้งานของ <b>'+esc(usr.code.name)+'</b><strong>'+esc(usr.code.code)+'</strong><button type="button" data-u="copy">คัดลอกรหัส</button><div class="hint" style="margin-top:6px">ส่งให้เจ้าของโดยตรง ภายหลังเปิดดูได้ที่ "รหัสปัจจุบัน" ของผู้ใช้คนนี้</div></div>';
     if(!usr.data) h+='<div class="hint" style="margin-top:10px">กำลังโหลด…</div>';
     else {
       h+='<div style="margin-top:10px">'+usr.data.users.map(function(u,i){
         return '<div class="urow'+(u.active?'':' off')+'"><span class="nm">'+esc(u.name)+'</span>'+(u.fixed?'':'<span class="tagp">'+(u.role==='admin'?'แอดมิน':'ผู้ใช้')+'</span>'+(u.active?'':'<span class="tagp">ปิดใช้งาน</span>'))+
-          '<div class="ustat">'+userStat(u)+'</div><div class="uact"><button type="button" data-u="rec" data-i="'+i+'">ดูงานที่บันทึก</button>'+(u.fixed?'':
+          '<div class="ustat">'+userStat(u)+'</div>'+(u.fixed?'':userCodeHtml(u.id))+'<div class="uact"><button type="button" data-u="rec" data-i="'+i+'">ดูงานที่บันทึก</button>'+(u.fixed?'':
           '<button type="button" class="ghost" data-u="name" data-i="'+i+'">เปลี่ยนชื่อ</button><button type="button" class="ghost" data-u="code" data-i="'+i+'">ออกรหัสใหม่</button>'+(u.id===usr.data.me?'':'<button type="button" class="danger" data-u="act" data-i="'+i+'">'+(u.active?'ปิดใช้งาน':'เปิดใช้งาน')+'</button>'))+'</div></div>'; }).join('')+'</div>'+
         '<h4>รหัสเดิมที่ใช้ร่วมกัน</h4><div class="ustat">'+(usr.data.shared?'ยังเปิดอยู่ งานที่บันทึกด้วยรหัสนี้จะขึ้นว่า "ไม่ระบุผู้บันทึก" ปิดได้เมื่อทุกคนมีรหัสส่วนตัวและซิงก์งานค้างครบแล้ว':'ปิดอยู่ ทุกคนต้องใช้รหัสส่วนตัว')+'</div><div class="uact"><button type="button" class="'+(usr.data.shared?'danger':'ghost')+'" data-u="shared">'+(usr.data.shared?'ปิดรหัสร่วม':'เปิดรหัสร่วมอีกครั้ง')+'</button></div>';
     }
@@ -8016,11 +8026,14 @@ $('uBody').addEventListener('submit',function(e){ e.preventDefault(); var n=$('u
 $('uBody').addEventListener('click',async function(e){
   var b=e.target.closest&&e.target.closest('[data-u]'); if(!b) return;
   var a=b.dataset.u, u=usr.data&&usr.data.users[+b.dataset.i];
+  if(a==='show'){ var id=b.dataset.id; b.disabled=true; gs('getUserCode',[getCode(),id]).then(function(r){ if($('userDlg').style.display==='none') return; usr.seen[id]=String(r&&r.code||''); userRender(); },function(e){ b.disabled=false; userErr(e); }); return; }
+  if(a==='hide'){ delete usr.seen[b.dataset.id]; userRender(); return; }
+  if(a==='copycur'){ copyText(usr.seen[b.dataset.id]); return; }
   if(a==='copy'){ copyText(usr.code.code); return; }
   if(a==='rec'){ userRecords(u.id,'งานของ '+u.name); return; }
   if(a==='map'){ var it=surv.map[b.dataset.k], pts=it?survPts(it):[]; if(!routeHasDistinctPoints(pts)) return toast('สายนี้มีพิกัดไม่ครบสำหรับแสดงแนว',true); userDlgClose(); if(!surv.on){ surv.on=true; survDraw(); } var bd=new google.maps.LatLngBounds(); pts.forEach(function(q){ bd.extend(toLL(q)); }); map.fitBounds(bd,70); return; }
   if(a==='name'){ var n=await askBox('เปลี่ยนชื่อ "'+u.name+'"\nกรอกชื่อใหม่ งานเก่าทั้งหมดจะแสดงชื่อใหม่ด้วย',true); if(typeof n==='string'&&n.trim()) userDo('updateUser',[u.id,{name:n}],function(){ toast('เปลี่ยนชื่อแล้ว'); survReloadAll(); }); return; }
-  if(a==='code'){ if(await askBox('ออกรหัสใหม่ให้ '+u.name+'?\nรหัสเดิมจะใช้ไม่ได้ทันที งานที่ยังไม่ซิงก์ในเครื่องของเขาจะส่งไม่ได้ ให้ซิงก์ให้ครบก่อน')) userDo('resetUserCode',[u.id],function(r){ usr.code=r; }); return; }
+  if(a==='code'){ if(await askBox('ออกรหัสใหม่ให้ '+u.name+'?\nรหัสเดิมจะใช้ไม่ได้ทันที งานที่ยังไม่ซิงก์ในเครื่องของเขาจะส่งไม่ได้ ให้ซิงก์ให้ครบก่อน')) userDo('resetUserCode',[u.id],function(r){ usr.code=r; delete usr.seen[u.id]; }); return; }
   if(a==='act'){ if(!u.active||await askBox('ปิดใช้งาน '+u.name+'?\nเข้าแอปไม่ได้จนกว่าจะเปิดใหม่ งานที่บันทึกไว้ยังอยู่ครบ')) userDo('updateUser',[u.id,{active:!u.active}],function(){}); return; }
   if(a==='shared'){ var on=usr.data.shared; if(!on||await askBox('ปิดรหัสที่ใช้ร่วมกัน?\nคนที่ยังไม่มีรหัสส่วนตัวจะเข้าแอปไม่ได้ และงานออฟไลน์ที่ค้างด้วยรหัสนี้จะส่งไม่ได้')) userDo('setSharedCode',[!on],function(){}); }
 });
