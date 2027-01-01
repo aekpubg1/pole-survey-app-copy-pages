@@ -110,6 +110,30 @@
   button{font:inherit;border:0;border-radius:8px;padding:9px 12px;cursor:pointer;background:var(--brand);color:#fff;font-weight:500}
   button.ghost{background:#fff;color:var(--brand);border:1px solid var(--brand)}
   button.danger{background:#fff;color:var(--bad);border:1px solid var(--bad);padding:5px 9px;font-size:13px}
+  /* ผู้บันทึก + หน้าผู้ใช้งาน */
+  .by-line{display:block;color:#4b2a86;font-size:12.5px;font-weight:600;line-height:1.5;margin:2px 0}
+  .by-on{color:#4b2a86;font-size:13px}
+  #roleChip{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #userDlg{display:none;position:fixed;inset:0;z-index:1450;background:rgba(12,8,30,.5);align-items:center;justify-content:center;padding:12px}
+  #userDlg .ubox{background:#fff;color:#1f1b2e;border-radius:16px;width:min(560px,100%);max-height:90dvh;display:flex;flex-direction:column;overflow:hidden}
+  #userDlg .uhead{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #e8e4f2}
+  #userDlg .uhead b{flex:1;font-size:17px}
+  #userDlg .ubody{overflow:auto;padding:12px 14px}
+  #userDlg .uadd{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  #userDlg .uadd input{flex:1 1 180px;min-width:0;margin:0}
+  #userDlg .uadd select{width:auto;margin:0}
+  #userDlg .ucode{margin:10px 0;padding:12px;border-radius:12px;background:#fff8d6;border:1px solid #f5b301}
+  #userDlg .ucode strong{display:block;font:700 26px/1.4 ui-monospace,Consolas,monospace;letter-spacing:3px;user-select:all}
+  #userDlg .urow{padding:10px 0;border-top:1px solid #e8e4f2}
+  #userDlg .urow.off{opacity:.6}
+  #userDlg .urow .nm{font-weight:700;font-size:15px}
+  #userDlg .tagp{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:99px;background:#eeeaf8;color:#4b2a86;margin-left:6px}
+  #userDlg .ustat{font-size:13px;color:#4a4658;margin:3px 0 6px}
+  #userDlg .uact{display:flex;gap:6px;flex-wrap:wrap}
+  #userDlg .uact button,#userDlg .rec button{padding:6px 10px;font-size:13px}
+  #userDlg .rec{padding:8px 0;border-top:1px solid #e8e4f2;font-size:13.5px;line-height:1.5;overflow-wrap:anywhere}
+  #userDlg .rec small{display:block;color:#6b6780}
+  #userDlg h4{margin:14px 0 4px;font-size:14.5px;color:#4b2a86}
   /* การ์ด "สายที่เคยสำรวจที่เสา": ไฮไลท์ปุ่มที่กดล่าสุด + แถบสีของสายนั้น */
   .hist-it{margin-top:8px;padding:6px 6px 8px;border-top:1px solid #cfe0f5}
   .hist-it.sel{background:#fff8d6;border-radius:8px;box-shadow:inset 4px 0 0 #f5b301;padding-left:12px}
@@ -453,10 +477,10 @@
     <h2 id="lgTitle">สำรวจสายสื่อสารบนเสา</h2>
     <div class="lg-sub">กฟภ. · ระบบสำรวจแนวสายสื่อสาร</div>
     <label for="lgCode">รหัสเข้าใช้งาน</label>
-    <input id="lgCode" type="password" inputmode="numeric" maxlength="20" placeholder="รหัส 6 หลัก" autocomplete="off">
+    <input id="lgCode" type="password" maxlength="20" placeholder="รหัสส่วนตัวที่ได้จากแอดมิน" autocomplete="off" autocapitalize="characters" spellcheck="false">
     <button id="lgBtn" type="submit">เข้าสู่ระบบ</button>
     <div id="lgErr" role="alert"></div>
-    <div class="lg-roles"><b>แอดมิน</b> — ใช้งานได้ทุกอย่าง<br><b>ผู้ทดลองใช้</b> — ดูแผนที่ สำรวจ และบันทึกได้ แต่อัปโหลดข้อมูลเสา/RD และลบสายไม่ได้</div>
+    <div class="lg-roles"><b>แอดมิน</b> — ใช้งานได้ทุกอย่าง<br><b>ผู้ใช้</b> — ดูแผนที่ สำรวจ และบันทึกได้ แก้หรือลบได้เฉพาะงานของตัวเอง</div>
     <div class="lg-note">ใช้ได้เฉพาะผู้ที่ได้รับรหัส · ติดต่อแอดมินเพื่อขอรหัส</div>
   </form>
 </div>
@@ -493,6 +517,7 @@
 </div>
 <div class="kmlpanel" id="kmlPanel"></div>
 <div class="kmlpanel" id="setPanel" role="dialog" aria-label="ตั้งค่า"></div>
+<div id="userDlg" role="dialog" aria-modal="true" aria-label="ผู้ใช้งานและผลงาน"><div class="ubox"><div class="uhead"><button type="button" class="ghost" id="uBack" hidden>‹ กลับ</button><b id="uTitle"></b><button type="button" class="danger" id="uClose">ปิด</button></div><div class="ubody" id="uBody"></div></div></div>
 <div class="kmlpanel" id="ntfPanel" role="dialog" aria-label="การแจ้งเตือน"></div>
 <div id="lassoLayer"><canvas id="lassoCv"></canvas></div>
 <div class="selpanel" id="selPanel" role="region" aria-label="เลือกเสาคลุมพื้นที่">
@@ -1482,7 +1507,30 @@ function setCode(c){ try{localStorage.setItem('accessCode',c)}catch(e){} }
 /* ===== เข้าสู่ระบบ: รหัส 2 ระดับ (admin / user) — เซิร์ฟเวอร์เป็นผู้ตัดสินสิทธิ์จริง ===== */
 function getRole(){ try{return localStorage.getItem('accessRole')||''}catch(e){return ''} }
 function setRole(r){ try{ if(r) localStorage.setItem('accessRole',r); else localStorage.removeItem('accessRole'); }catch(e){} }
+/* ตัวตนของผู้ใช้ที่ล็อกอิน (รหัสส่วนตัว) — uid ว่าง = ใช้รหัสร่วม ระบุตัวคนไม่ได้ */
+function getUid(){ try{return localStorage.getItem('accessUid')||''}catch(e){return ''} }
+function getUserName(){ try{return localStorage.getItem('accessName')||''}catch(e){return ''} }
+function setUser(r){ try{ localStorage.setItem('accessUid',String(r&&r.uid||'')); localStorage.setItem('accessName',String(r&&r.name||'')); }catch(e){} }
+/* เครื่องที่ใช้หลายคน: เก็บแบบร่าง/งานค้างของคนก่อนแยกไว้ แล้วนำของคนที่เข้าใหม่กลับมา
+   (ย้ายจากรหัสร่วมมาใช้รหัสส่วนตัว = งานค้างเดิมตามมาด้วย) */
+var userSwitching=false;
+function userDraftSwap(from,to){
+  userSwitching=true;
+  [DRAFT_KEY,RUN_DRAFT_KEY].forEach(function(k){ try{
+    if(from){ var v=localStorage.getItem(k); if(v) localStorage.setItem(k+'@'+from,v); localStorage.removeItem(k); }
+    var b=to?localStorage.getItem(k+'@'+to):null;
+    if(b&&!localStorage.getItem(k)){ localStorage.setItem(k,b); localStorage.removeItem(k+'@'+to); }
+  }catch(e){} });
+}
+/* บรรทัดผู้บันทึก: เซิร์ฟเวอร์ส่งชื่อมาเฉพาะที่มีสิทธิ์เห็น (ค่าว่าง = ไม่มีสิทธิ์เห็น → ไม่แสดงบรรทัดนี้) */
+function byText(it){
+  if(!it||(!it.by&&!it.eby)) return '';
+  return (it.by?'ผู้บันทึก: '+it.by:'')+(it.eby&&it.eby!==it.by?(it.by?' · ':'')+'แก้ไขล่าสุดโดย: '+it.eby:'');
+}
+function byHtml(it){ var t=byText(it); return t?'<span class="by-line">👤 '+esc(t)+'</span>':''; }
 function showLogin(msg){
+  /* หน้านี้เปิดอยู่แล้ว (งานเบื้องหลังเรียกซ้ำ): ไม่ล้างรหัสที่กำลังพิมพ์ */
+  if(document.body.classList.contains('locked')){ if(msg) $('lgErr').textContent=msg; return; }
   document.body.classList.add('locked');
   $('lgErr').textContent=msg||''; $('lgCode').value='';
   setTimeout(function(){ try{$('lgCode').focus()}catch(e){} },60);
@@ -1495,7 +1543,7 @@ function roleChipShow(){
   var c=$('roleChip'), r=getRole(); if(!c) return;
   if(!getCode()||!r){ c.hidden=true; return; }
   c.hidden=false; c.className='pill'+(r==='admin'?'':' user');
-  c.textContent=r==='admin'?'แอดมิน':'ทดลองใช้';
+  var nm=getUserName(); c.textContent=nm||(r==='admin'?'แอดมิน':'ทดลองใช้'); c.title=(nm?nm+' · ':'')+'แตะเพื่อออกจากระบบ';
 }
 async function doLogout(){
   if(!await askBox('ออกจากระบบ?\nเครื่องนี้จะต้องกรอกรหัสใหม่เมื่อใช้งานครั้งถัดไป')) return;
@@ -1507,8 +1555,13 @@ function loginSubmit(ev){
   if(!code){ $('lgErr').textContent='กรุณากรอกรหัสเข้าใช้งาน'; return; }
   btn.disabled=true; btn.textContent='กำลังตรวจสอบ…'; $('lgErr').textContent='';
   gs('checkCode',[code]).then(function(r){
-    setCode(code); setRole(r&&r.role||'user');
-    location.reload();
+    /* เปลี่ยนคนบนเครื่องเดิม: ล้างสำเนาข้อมูลและการแจ้งเตือนของคนก่อน (คิวงานที่ยังไม่ซิงก์ไม่ถูกลบ) */
+    var changed=getUid()!==String(r&&r.uid||'');
+    if(changed) userDraftSwap(getUid(),String(r&&r.uid||''));
+    setCode(code); setRole(r&&r.role||'user'); setUser(r);
+    if(changed){ try{ ntf=null; localStorage.removeItem(NTF_KEY); }catch(e){} }
+    var go=function(){ location.reload(); };
+    if(changed&&window.PoleOfflineSync&&PoleOfflineSync.clearReads) PoleOfflineSync.clearReads().then(go,go); else go();
   }).catch(function(err){
     var m=(err&&err.message)||String(err);
     btn.disabled=false; btn.textContent='เข้าสู่ระบบ';
@@ -1523,7 +1576,7 @@ function loginSubmit(ev){
   if(!getCode()){ showLogin(''); return; }
   roleChipShow();
   /* ตรวจรหัสที่จำไว้กับเซิร์ฟเวอร์ (อัปเดตสิทธิ์ / เด้งออกถ้ารหัสถูกเปลี่ยน) — ออฟไลน์ใช้ค่าที่จำไว้ */
-  if(navigator.onLine) gs('checkCode',[getCode()]).then(function(r){ setRole(r&&r.role||'user'); roleChipShow(); })
+  if(navigator.onLine) gs('checkCode',[getCode()]).then(function(r){ setRole(r&&r.role||'user'); setUser(r); roleChipShow(); })
     .catch(function(err){ var m=(err&&err.message)||String(err); if(m.indexOf('รหัสเข้าใช้งาน')>-1){ setCode(''); setRole(''); roleChipShow(); showLogin('รหัสไม่ถูกต้องหรือถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่'); } });
 })();
 /* งานอัปโหลดข้อมูลเสา / RD03-RD05 / ลบสาย ใช้ได้เฉพาะแอดมิน */
@@ -2380,7 +2433,7 @@ function loadPoleSavedPhotos(tag){
     list=list||[];
     if(!list.length){ box.innerHTML='<b>รูปที่บันทึกไว้ของ '+esc(tag)+':</b> ยังไม่มี'; return; }
     box.innerHTML='<b>รูปที่บันทึกไว้ของ '+esc(tag)+' ('+list.length+')</b><div style="display:flex;flex-direction:column;gap:4px;margin-top:4px">'+list.slice(0,20).map(function(p,i){
-      return '<a href="'+esc(p.url)+'" target="_blank" rel="noopener" style="color:#4b2a86">'+esc(p.fileName||('รูป '+(i+1)))+'</a><small>'+esc(p.takenAt||'')+(p.status?' · '+esc(p.status):'')+'</small>';
+      return '<a href="'+esc(p.url)+'" target="_blank" rel="noopener" style="color:#4b2a86">'+esc(p.fileName||('รูป '+(i+1)))+'</a><small>'+esc(p.takenAt||'')+(p.status?' · '+esc(p.status):'')+(p.by?' · 👤 '+esc(p.by):'')+'</small>';
     }).join('')+'</div>'+(list.length>20?'<small>แสดง 20 รูปล่าสุดจากทั้งหมด '+list.length+' รูป</small>':'');
   }).catch(function(){ if(request===polePhotosRequest) box.textContent='โหลดรายการรูปของเสาไม่สำเร็จ'; });
 }
@@ -2578,6 +2631,7 @@ function sedErr(err){
    (เซิร์ฟเวอร์ v10 ตรวจซ้ำจาก cable_summaries.created_dev · ถ้ายังไม่มีข้อมูลเจ้าของ ใช้รายการรหัสสำรวจที่เครื่องนี้เคยบันทึก) */
 function cableIsMine(it){
   if(!it) return false;
+  if(it.mine!==undefined) return !!it.mine; /* เซิร์ฟเวอร์ v12 ตัดสินจากตัวผู้ใช้ */
   var me=''; try{ me=runDevId(); }catch(e){}
   if(it.dev) return it.dev===me;
   return typeof ntf!=='undefined'&&ntf&&!!ntf.selfRuns[it.runId];
@@ -2586,7 +2640,7 @@ function canEditCable(it,act){
   if(!getCode()){ showLogin(''); return false; }
   if(getRole()!=='user') return true;
   if(cableIsMine(it)) return true;
-  toast((act||'แก้ไข')+'ได้เฉพาะเส้นทางที่คุณบันทึกจากเครื่องนี้ — เส้นทางของคนอื่นให้แอดมินดำเนินการ','warn');
+  toast((act||'แก้ไข')+'ได้เฉพาะเส้นทางที่คุณบันทึกเอง — เส้นทางของคนอื่นให้แอดมินดำเนินการ','warn');
   return false;
 }
 function sedOpen(key){
@@ -2809,7 +2863,7 @@ function sedRender(){
   function inp(k,l,num,st){ return '<div><label>'+l+'</label><input data-sk="'+k+'"'+(num?' type="number" inputmode="decimal"'+(st?' step="'+st+'"':''):'')+' value="'+esc(f[k])+'"></div>'; }
   var n=sed.tags.length, km=routeKm(sed.pts);
   p.innerHTML='<div class="rp-head"><b>แก้ไขสาย '+it.no+'</b><span>'+esc(it.runName)+'</span>'+foldButton+'<button type="button" class="danger" data-sa="close">ปิด</button></div>'+
-    '<div class="hint" style="margin:2px 0 4px">'+esc(sed.tags[0]||it.startTag)+' → '+esc((it.ended||it.endTag||it.status==='สิ้นสุด')?(sed.tags[n-1]||it.endTag):'(ยังไม่สิ้นสุด)')+' · '+n+' เสา · '+km.toFixed(2)+' กม.'+(sed.dirty?' · <b style="color:#b45309">แก้แนวแล้ว ยังไม่บันทึก</b>':'')+'</div>'+'<div class="hint" style="margin:0 0 8px;display:flex;gap:12px;align-items:center"><span><i style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#16834a;margin-right:4px"></i>ต้นทาง</span><span><i style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#d62828;margin-right:4px"></i>ปลายทาง</span></div><div class="hint" style="margin:-4px 0 8px">ลากหมุดสีเขียว (ต้นทาง) หรือสีแดง (ปลายทาง) ไปยังหมุดเสาที่ต้องการได้โดยตรง แล้วกดบันทึกการแก้ไขในแถวเดิม</div>'+
+    '<div class="hint" style="margin:2px 0 4px">'+esc(sed.tags[0]||it.startTag)+' → '+esc((it.ended||it.endTag||it.status==='สิ้นสุด')?(sed.tags[n-1]||it.endTag):'(ยังไม่สิ้นสุด)')+' · '+n+' เสา · '+km.toFixed(2)+' กม.'+(sed.dirty?' · <b style="color:#b45309">แก้แนวแล้ว ยังไม่บันทึก</b>':'')+'</div>'+byHtml(it)+'<div class="hint" style="margin:0 0 8px;display:flex;gap:12px;align-items:center"><span><i style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#16834a;margin-right:4px"></i>ต้นทาง</span><span><i style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#d62828;margin-right:4px"></i>ปลายทาง</span></div><div class="hint" style="margin:-4px 0 8px">ลากหมุดสีเขียว (ต้นทาง) หรือสีแดง (ปลายทาง) ไปยังหมุดเสาที่ต้องการได้โดยตรง แล้วกดบันทึกการแก้ไขในแถวเดิม</div>'+
     '<div class="row"><div><label>เจ้าของสาย</label><select data-sk="ownerSel">'+optSel(OWNERS.concat([OWNER_OTHER]),os.sel)+'</select></div>'+sel('type','ชนิดสาย',RUN_TYPES)+'</div>'+
     (os.sel===OWNER_OTHER?'<label>ระบุเจ้าของสาย (อื่นๆ)</label><input data-sk="ownerTxt" placeholder="พิมพ์ชื่อเจ้าของสาย" value="'+esc(os.txt)+'">':'')+
     '<div class="row">'+sel('cat','ประเภทสาย',RUN_CATS)+inp('dia','เส้นผ่านศูนย์กลาง (มม.)',1,'0.1')+'</div>'+
@@ -3103,15 +3157,15 @@ function editRouteRender(){
   var mineOnly=getRole()==='user';
   var list=survList().filter(function(it){
     if(mineOnly&&!cableIsMine(it)) return false;
-    var text=[it.runName,it.owner,it.startTag,it.endTag,(it.tags||[]).join(' '),it.no,it.status].join(' ').toUpperCase();
+    var text=[it.runName,it.owner,it.startTag,it.endTag,(it.tags||[]).join(' '),it.no,it.status,it.by].join(' ').toUpperCase();
     return !q||text.indexOf(q)>=0;
   }).sort(function(a,b){ return (b.t||0)-(a.t||0); });
   $('editRouteCount').textContent='('+list.length+')';
-  $('editRouteStatus').textContent='แตะเส้นบนแผนที่เพื่อเปิดการแก้ไข หรือเลือกเส้นจากรายการนี้ · โหลดทั้งหมด '+Object.keys(surv.map).length+' สาย'+(mineOnly?' · แสดงเฉพาะเส้นทางที่คุณบันทึกจากเครื่องนี้':'');
+  $('editRouteStatus').textContent='แตะเส้นบนแผนที่เพื่อเปิดการแก้ไข หรือเลือกเส้นจากรายการนี้ · โหลดทั้งหมด '+Object.keys(surv.map).length+' สาย'+(mineOnly?' · แสดงเฉพาะเส้นทางที่คุณบันทึกเอง':'');
   if(!list.length){ $('editRouteList').innerHTML='<div class="hint" style="padding:10px">ไม่พบเส้นทางที่ตรงกับคำค้น — ลองล้างคำค้นหรือกดโหลดข้อมูลใหม่</div>'; return; }
   $('editRouteList').innerHTML=list.map(function(it){
     var key=encodeURIComponent(it.runId+'|'+it.no), tags=it.tags||[];
-    return '<div class="er-row"><b>'+esc(it.runName||('สาย '+it.no))+'</b><div class="er-meta">'+esc(it.owner||'ไม่ระบุเจ้าของ')+' · สาย '+esc(it.no)+' · '+esc(it.startTag||tags[0]||'-')+' → '+esc(it.endTag||tags[tags.length-1]||'ยังไม่สิ้นสุด')+'<br>'+tags.length+' เสา · '+(Number(it.km)||0).toFixed(2)+' กม. · '+esc(it.status||'')+'</div><div class="rp-actions" style="margin-top:2px"><button type="button" data-er-edit="'+key+'">แก้ไขเส้นนี้</button><button type="button" class="ghost" data-er-extend="'+key+'">ต่อปลายสาย</button></div></div>';
+    return '<div class="er-row"><b>'+esc(it.runName||('สาย '+it.no))+'</b><div class="er-meta">'+esc(it.owner||'ไม่ระบุเจ้าของ')+' · สาย '+esc(it.no)+' · '+esc(it.startTag||tags[0]||'-')+' → '+esc(it.endTag||tags[tags.length-1]||'ยังไม่สิ้นสุด')+'<br>'+tags.length+' เสา · '+(Number(it.km)||0).toFixed(2)+' กม. · '+esc(it.status||'')+'</div>'+byHtml(it)+'<div class="rp-actions" style="margin-top:2px"><button type="button" data-er-edit="'+key+'">แก้ไขเส้นนี้</button><button type="button" class="ghost" data-er-extend="'+key+'">ต่อปลายสาย</button></div></div>';
   }).join('');
 }
 function editRouteOpen(){
@@ -3167,7 +3221,7 @@ function ufItems(){
   var q=uf.q.trim().toUpperCase(), list=ufBase(uf.src);
   if(!q) return list;
   return list.filter(function(it){
-    return [it.name,it.owner,it.type,it.startTag,it.endTag].join(' ').toUpperCase().indexOf(q)>=0 ||
+    return [it.name,it.owner,it.type,it.startTag,it.endTag,it.by].join(' ').toUpperCase().indexOf(q)>=0 ||
       it.tags.some(function(t){ return String(t).toUpperCase().indexOf(q)>=0; });
   });
 }
@@ -3190,7 +3244,7 @@ function ufRow(it){
   var col=ownerColor(it.owner), open=uf.exp===it.key, n=it.tags.length;
   var end=ufEnded(it)?(it.endTag||it.tags[n-1]||''):'(ยังไม่สิ้นสุด)';
   return '<div class="ufrow'+(open?' on':'')+'"><div class="ufh" data-uf="tog" data-k="'+esc(it.key)+'"><i class="sw" style="background:'+col+'"></i><div style="flex:1;min-width:0"><b>สาย '+it.no+'</b> '+esc(it.owner||'ไม่ระบุเจ้าของ')+
-    (it.status&&!it.draft?'<span class="ufst">'+esc(it.status)+'</span>':'')+'<small>'+esc(it.name||'')+'</small><small>'+esc(it.startTag||it.tags[0]||'')+' → '+esc(end)+' · '+n+' เสา · '+(+it.km||0).toFixed(2)+' กม.</small></div><span>'+(open?'▲':'▼')+'</span></div>'+
+    (it.status&&!it.draft?'<span class="ufst">'+esc(it.status)+'</span>':'')+'<small>'+esc(it.name||'')+'</small><small>'+esc(it.startTag||it.tags[0]||'')+' → '+esc(end)+' · '+n+' เสา · '+(+it.km||0).toFixed(2)+' กม.</small>'+byHtml(it)+'</div><span>'+(open?'▲':'▼')+'</span></div>'+
     (open?ufDetail(it):'')+'</div>';
 }
 function ufPhotoKey(routeKey,tag){ return String(routeKey||'')+'|'+String(tag||'').trim().toUpperCase(); }
@@ -3207,7 +3261,7 @@ function ufPhotoPanelHtml(it,index,tag){
   var shown=list.slice(0,12);
   return '<div class="uf-photos"><div class="uf-photos-title">รูปถ่ายของเสา '+esc(tag)+' ('+list.length+' รูป) · แตะรูปเพื่อเปิดไฟล์ต้นฉบับ</div><div class="uf-photo-grid">'+shown.map(function(p,i){
     var url=String(p.url||''), src=ufPhotoPreviewUrl(url);
-    return '<a class="uf-photo-card" href="'+esc(url)+'" target="_blank" rel="noopener"><img class="uf-photo-thumb" src="'+esc(src)+'" alt="'+esc(p.fileName||('รูป '+(i+1)))+'" loading="lazy" onerror="this.style.display=\'none\';this.parentNode.classList.add(\'no-preview\')"><span class="uf-photo-fallback">เปิดรูปถ่าย</span><small>'+esc(p.takenAt||p.uploadedAt||'')+'</small><small>'+esc(p.fileName||('รูป '+(i+1)))+'</small></a>';
+    return '<a class="uf-photo-card" href="'+esc(url)+'" target="_blank" rel="noopener"><img class="uf-photo-thumb" src="'+esc(src)+'" alt="'+esc(p.fileName||('รูป '+(i+1)))+'" loading="lazy" onerror="this.style.display=\'none\';this.parentNode.classList.add(\'no-preview\')"><span class="uf-photo-fallback">เปิดรูปถ่าย</span><small>'+esc(p.takenAt||p.uploadedAt||'')+'</small><small>'+esc(p.fileName||('รูป '+(i+1)))+'</small>'+(p.by?'<small>👤 '+esc(p.by)+'</small>':'')+'</a>';
   }).join('')+'</div>'+(list.length>shown.length?'<div class="uf-photo-empty">แสดง '+shown.length+' รูปล่าสุดจากทั้งหมด '+list.length+' รูป</div>':'')+'</div>';
 }
 function ufLoadPolePhotos(it,index,tag){
@@ -3456,7 +3510,7 @@ function ufExportKml(items, allMode){
     }
     if(pts.length<2 || !routeHasDistinctPoints(pts)){ skipped++; return; }
     var nm=it.name||it.runName||('สาย '+(it.no||''));
-    list.push({name:nm,owner:it.owner||'',type:it.type||'',core:it.core||'',tags:tags,pts:pts,km:routeKm(pts)});
+    list.push({name:nm,owner:it.owner||'',type:it.type||'',core:it.core||'',tags:tags,pts:pts,km:routeKm(pts),by:it.draft?undefined:(it.by||'')});
   });
   if(!list.length) return toast('ไม่พบเส้นทางที่มีพิกัดอย่างน้อย 2 จุดสำหรับสร้าง KML',true);
   var base;
@@ -3492,7 +3546,7 @@ function ufExportPhotos(items,allMode){
     var total=routes.reduce(function(n,r){ return n+r.photos.length; },0);
     if(!total) throw new Error('เส้นทางที่เลือกยังไม่มีรูปถ่าย');
     if(total>300&&!await askBox('พบรูป '+total.toLocaleString()+' รูปจาก '+routes.length+' เส้นทาง — ไฟล์ ZIP อาจใหญ่และใช้เวลานาน ทำต่อหรือไม่?')) throw new Error('ยกเลิก');
-    var zip=new JSZip(), jobs=[], used=Object.create(null), csv=[['เส้นทาง','สายที่','เจ้าของ','ลำดับเสา','TAG','ไฟล์','วันที่ถ่าย']];
+    var zip=new JSZip(), jobs=[], used=Object.create(null), csv=[['เส้นทาง','สายที่','เจ้าของ','ลำดับเสา','TAG','ไฟล์','วันที่ถ่าย','ผู้บันทึก']];
     routes.forEach(function(r){
       var folder=ufSafeName(r.routeName||('สาย_'+r.no),90), up=(r.tags||[]).map(function(t){ return String(t).toUpperCase(); }), per=Object.create(null);
       if(used[folder]) folder+='_'+r.runId.replace(/[^0-9A-Za-z.-]/g,'')+'_'+r.no; used[folder]=1;
@@ -3503,7 +3557,7 @@ function ufExportPhotos(items,allMode){
         var k=(per[tag]=(per[tag]||0)+1), ext=(/\.(png|webp|jpe?g)$/i.exec(p.fileName||'')||[,'jpg'])[1].toLowerCase();
         var name=seq+'_'+ufSafeName(tag||'ไม่ระบุTAG',40)+'_'+k+'.'+ext;
         jobs.push({path:folder+'/'+name,url:p.url});
-        csv.push([r.routeName,r.no,r.owner,pos>=0?pos+1:'',tag,folder+'/'+name,ufZipStamp(p.takenAt)]);
+        csv.push([r.routeName,r.no,r.owner,pos>=0?pos+1:'',tag,folder+'/'+name,ufZipStamp(p.takenAt),p.by||'']);
       });
     });
     zip.file('รายการรูป.csv','\uFEFF'+csv.map(function(row){ return row.map(function(v){ v=String(v==null?'':v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }).join(','); }).join('\r\n'));
@@ -4537,7 +4591,7 @@ function buildRoutesKml(list){
     list.filter(function(r){return (r.owner||'ไม่ระบุ')===o}).forEach(function(r){
       k+='<Placemark><name>'+xe(r.name)+'</name><styleUrl>#ln'+i+'</styleUrl><description><![CDATA['+
         'หน่วยงานเจ้าของ: '+(r.owner||'ไม่ระบุ')+'<br>ประเภทสาย: '+(r.type||'-')+'<br>จำนวน Core: '+(r.core||'-')+
-        '<br>จำนวนเสา: '+r.tags.length+'<br>ระยะทาง: '+r.km.toFixed(2)+' กม.<br>tag เสาไฟฟ้าที่ผ่าน: '+r.tags.join(',')+
+        '<br>จำนวนเสา: '+r.tags.length+'<br>ระยะทาง: '+r.km.toFixed(2)+' กม.<br>tag เสาไฟฟ้าที่ผ่าน: '+r.tags.join(',')+(r.by===undefined?(getUserName()?'<br>ผู้บันทึก: '+xe(getUserName()):''):(r.by?'<br>ผู้บันทึก: '+xe(r.by):''))+
         ']]></description><LineString><tessellate>1</tessellate><coordinates>'+coords(r.pts)+'</coordinates></LineString></Placemark>\n';
     });
     k+='</Folder>\n';
@@ -5169,7 +5223,7 @@ function setDraftInfo(t){ ['rpDraftInfo','rtDraftInfo'].forEach(function(id){ if
 function scheduleDraftSave(){
   if(!draftReady||restoring) return;
   clearTimeout(draftTimer);
-  draftTimer=setTimeout(function(){
+  draftTimer=setTimeout(function(){ if(userSwitching) return;
     var d=draftData();
     try{
       if(draftHasContent(d)){ localStorage.setItem(DRAFT_KEY,JSON.stringify(d)); setDraftInfo('บันทึกแบบร่างในเครื่องอัตโนมัติ '+fmtThai(new Date())); }
@@ -5485,7 +5539,7 @@ function runDraftHasContent(d){
   return !!(activeCable||pending||sketch||currentPole);
 }
 
-function runDraftLocalSave(){
+function runDraftLocalSave(){ if(userSwitching) return;
   var d=runDraftData();
   try{
     if(d&&runDraftHasContent(d)){
@@ -6575,7 +6629,7 @@ function histItem(it,i){
   var L=runDetailLines(it), where=it.pos===1?'เริ่มที่เสานี้':(it.pos===it.poles?'สิ้นสุดที่เสานี้':'ผ่านเสานี้');
   return '<div class="hist-it'+(poleHist.sel.indexOf(histKey(it))===0?' sel':'')+'" data-hi="'+i+'"><b>สาย '+it.no+'</b> '+esc(it.owner||'ไม่ระบุเจ้าของ')+' · '+where+
     '<small style="display:block;color:#6b6780">'+(L.length?L.join(' · '):'ยังไม่ระบุรายละเอียด')+'</small>'+
-    '<small style="display:block;color:#6b6780">เส้นทาง "'+esc(it.runName)+'" · '+esc(it.startTag)+' → '+esc(it.endTag||'(ยังไม่สิ้นสุด)')+' · เสาลำดับ '+it.pos+'/'+it.poles+(it.time?' · '+esc(it.time):'')+((it.photoUrls||[]).length?' · รูปที่เสานี้ '+it.photoUrls.length:'')+'</small>'+
+    '<small style="display:block;color:#6b6780">เส้นทาง "'+esc(it.runName)+'" · '+esc(it.startTag)+' → '+esc(it.endTag||'(ยังไม่สิ้นสุด)')+' · เสาลำดับ '+it.pos+'/'+it.poles+(it.time?' · '+esc(it.time):'')+((it.photoUrls||[]).length?' · รูปที่เสานี้ '+it.photoUrls.length:'')+'</small>'+byHtml(it)+
     '<div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">'+histBtn(it,i,'hc','ghost','+ ต่อสายนี้ที่เสานี้')+histBtn(it,i,'hv','danger','ดูเส้น')+histBtn(it,i,'he','ghost','แก้ไขสายนี้')+'</div></div>';
 }
 function runHistRender(){
@@ -7527,7 +7581,7 @@ function hbPopRender(){
   if(!hb.res){ el.innerHTML='<h4>อุปกรณ์ออนไลน์</h4><div class="hint" style="margin:0">กำลังตรวจสอบ…</div>'; return; }
   var now=hb.res.now||Date.now();
   el.innerHTML='<h4>ออนไลน์อยู่ '+hb.res.n+' เครื่อง</h4>'+hb.res.list.map(function(x){
-    return '<div class="r"><span>'+hbIcon(x.kind)+'</span><div><b>'+esc(x.kind||'อุปกรณ์')+'</b>'+(x.dev===me?' <span class="me">(เครื่องนี้)</span>':'')+'<br><span style="color:#6b6780;font-size:12px">'+esc(x.mode||'')+'</span></div><small>'+hbAgo(now-x.t)+'</small></div>';
+    return '<div class="r"><span>'+hbIcon(x.kind)+'</span><div><b>'+esc(x.kind||'อุปกรณ์')+'</b>'+(x.dev===me?' <span class="me">(เครื่องนี้)</span>':'')+(x.by?'<br><b class="by-on">👤 '+esc(x.by)+'</b>':'')+'<br><span style="color:#6b6780;font-size:12px">'+esc(x.mode||'')+'</span></div><small>'+hbAgo(now-x.t)+'</small></div>';
   }).join('')+'<div class="hint" style="margin:6px 0 0;font-size:11.5px">นับเครื่องที่เปิดแอปและส่งสัญญาณภายใน 2½ นาทีล่าสุด</div>';
 }
 function hbSend(){
@@ -7607,9 +7661,9 @@ function askBox(msg,input){
    แอดมิน: ทั้งหมดข้างต้น + บันทึกข้อผิดพลาดแบบเต็ม (ไว้ตรวจปัญหา)
    เก็บในเครื่อง (localStorage) ล่าสุด 150 รายการ */
 var NTF_KEY='ntf_v1', NTF_MAX=150;
-var ntf={list:[],seen:{},seeded:false,selfRuns:{},runDev:{},devKind:{},hbPrev:null,open:false,filter:'all',toastT:0};
-(function(){ try{ var d=JSON.parse(localStorage.getItem(NTF_KEY)||'null'); if(d){ ntf.list=d.list||[]; ntf.seen=d.seen||{}; ntf.seeded=!!d.seeded; ntf.selfRuns=d.selfRuns||{}; ntf.runDev=d.runDev||{}; ntf.devKind=d.devKind||{}; } }catch(e){} })();
-function ntfSave(){ try{ localStorage.setItem(NTF_KEY,JSON.stringify({list:ntf.list.slice(0,NTF_MAX),seen:ntf.seen,seeded:ntf.seeded,selfRuns:ntf.selfRuns,runDev:ntf.runDev,devKind:ntf.devKind})); }catch(e){} }
+var ntf={list:[],seen:{},seeded:false,selfRuns:{},runDev:{},devKind:{},devName:{},hbPrev:null,open:false,filter:'all',toastT:0};
+(function(){ try{ var d=JSON.parse(localStorage.getItem(NTF_KEY)||'null'); if(d){ ntf.list=d.list||[]; ntf.seen=d.seen||{}; ntf.seeded=!!d.seeded; ntf.selfRuns=d.selfRuns||{}; ntf.runDev=d.runDev||{}; ntf.devKind=d.devKind||{}; ntf.devName=d.devName||{}; } }catch(e){} })();
+function ntfSave(){ if(!ntf) return; try{ localStorage.setItem(NTF_KEY,JSON.stringify({list:ntf.list.slice(0,NTF_MAX),seen:ntf.seen,seeded:ntf.seeded,selfRuns:ntf.selfRuns,runDev:ntf.runDev,devKind:ntf.devKind,devName:ntf.devName})); }catch(e){} }
 /* ผู้ใช้ทั่วไป: เห็นเฉพาะงานที่ทำจากเครื่องตัวเอง · แอดมิน: เห็นงานของทุกเครื่อง + ข้อผิดพลาด */
 function ntfCanSee(x){ return ntfIsAdmin()?true:(x.cat==='mine'||(x.cat==='survey'&&!!x.self)); }
 function ntfVisible(){ return ntf.list.filter(ntfCanSee); }
@@ -7644,11 +7698,12 @@ function ntfIsSelf(runId){ return !!ntf.selfRuns[runId]; }
 function ntfDevLabel(dev){
   if(!dev) return '';
   try{ if(dev===runDevId()) return 'เครื่องนี้'; }catch(e){}
+  if(ntf.devName[dev]) return ntf.devName[dev];
   return (ntf.devKind[dev]||'อุปกรณ์')+' #'+String(dev).slice(-4).toUpperCase();
 }
 function ntfSurveyTitle(x){
   var n=x.nos.length, verb=x.kind==='new'?'บันทึกสายใหม่':x.kind==='edit'?'แก้ไขสาย':'ลบสาย';
-  var who=x.self?'เครื่องนี้':(x.dev?ntfDevLabel(x.dev):'เครื่องอื่น (ยังไม่ทราบเครื่อง)');
+  var who=x.self?'เครื่องนี้':x.by?x.by:(x.dev?ntfDevLabel(x.dev):'เครื่องอื่น (ยังไม่ทราบเครื่อง)');
   return verb+' '+n+' เส้น — '+who;
 }
 /* งานสำรวจที่ค้างอยู่ของแต่ละเครื่อง (listRunDrafts) บอกว่ารหัสสำรวจไหนมาจากเครื่องไหน */
@@ -7667,7 +7722,7 @@ function ntfHeartbeat(list){
   if(!Array.isArray(list)) return;
   var me=''; try{ me=runDevId(); }catch(e){}
   var cur={};
-  list.forEach(function(x){ if(!x||!x.dev) return; cur[x.dev]={kind:x.kind||'',mode:x.mode||''}; if(x.kind) ntf.devKind[x.dev]=x.kind; });
+  list.forEach(function(x){ if(!x||!x.dev) return; cur[x.dev]={kind:x.kind||'',mode:x.mode||''}; if(x.kind) ntf.devKind[x.dev]=x.kind; if(x.by) ntf.devName[x.dev]=x.by; else delete ntf.devName[x.dev]; });
   var prev=ntf.hbPrev; ntf.hbPrev=cur;
   if(!prev||!ntfIsAdmin()){ ntfSave(); return; }
   Object.keys(cur).forEach(function(d){
@@ -7689,11 +7744,12 @@ function ntfSurvey(items){
     if(first) return;
     var del=it.status==='ลบแล้ว';
     if(del&&prev==null) return;
-    var kind=del?'del':(prev==null?'new':'edit'), g=it.runId+'|'+kind;
-    var mine=it.dev?cableIsMine(it):ntfIsSelf(it.runId); if(mine) ntf.selfRuns[it.runId]=ntf.selfRuns[it.runId]||Date.now();
+    var kind=del?'del':(prev==null?'new':'edit'), g=it.runId+'|'+kind, by=kind==='new'?it.by:(it.eby||it.by);
+    if(by==='ไม่ระบุผู้บันทึก') by='';
+    var mine=(it.dev||it.mine!==undefined)?cableIsMine(it):ntfIsSelf(it.runId); if(mine) ntf.selfRuns[it.runId]=ntf.selfRuns[it.runId]||Date.now();
     if(it.dev&&!mine) ntf.runDev[it.runId]=it.dev;
     if(!ntfIsAdmin()&&!mine) return; /* ผู้ใช้ทั่วไป: เก็บเฉพาะงานของเครื่องตัวเอง */
-    if(!groups[g]){ groups[g]={cat:'survey',kind:kind,runId:it.runId,runName:it.runName||'',owner:it.owner||'',nos:[],poles:0,km:0,self:mine}; order.push(g); }
+    if(!groups[g]){ groups[g]={cat:'survey',kind:kind,runId:it.runId,runName:it.runName||'',owner:it.owner||'',nos:[],poles:0,km:0,self:mine,by:by||''}; order.push(g); }
     var x=groups[g]; x.nos.push(it.no); x.poles+=Number(it.poles)||0; x.km+=Number(it.km)||0;
   });
   if(first){ ntf.seeded=true; ntfSave(); return; }
@@ -7870,7 +7926,8 @@ function setLinks(){
 function setPanelHtml(){
   var links=setLinks(), cfg=window.POLE_APP_CONFIG||{};
   var ref=(String(cfg.API_URL||'').match(/^https:\/\/([a-z0-9]+)\.supabase\.co/i)||[])[1]||'-';
-  var h='<div class="layhead" style="font-size:15px">ตั้งค่า · ลิงก์ฐานข้อมูล</div>';
+  var h='<div class="layhead" style="font-size:15px">ตั้งค่า</div>'+
+    '<button type="button" data-set-users="1" style="width:100%;margin:6px 0 4px">'+(getRole()==='admin'?'👥 ผู้ใช้งานและผลงานรายคน':'👤 งานที่ฉันบันทึก')+'</button>';
   if(!links.length) h+='<div class="hint">ยังไม่มีลิงก์ — เพิ่มได้ที่ไฟล์ config.js หัวข้อ LINKS</div>';
   SET_GROUPS.forEach(function(g){
     var items=links.filter(function(x){ return (x.group||'dev')===g.key; });
@@ -7884,7 +7941,7 @@ function setPanelHtml(){
         '<a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">เปิด</a></div>';
     }).join('');
   });
-  h+='<div class="setmeta">สิทธิ์: <b>'+(getRole()==='user'?'ผู้ทดลองใช้':'แอดมิน')+'</b> · โปรเจกต์ Supabase: <b>'+esc(ref)+'</b>'+
+  h+='<div class="setmeta">ผู้ใช้: <b>'+esc(getUserName()||'รหัสใช้ร่วมกัน (ไม่ระบุชื่อ)')+'</b> · สิทธิ์: <b>'+(getRole()==='user'?'ผู้ใช้':'แอดมิน')+'</b> · โปรเจกต์ Supabase: <b>'+esc(ref)+'</b>'+
      (getRole()==='user'?'<br>ลิงก์สำหรับแอดมินถูกซ่อนไว้':'')+
      '<br>ลิงก์ Google / Supabase ต้องล็อกอินบัญชีที่มีสิทธิ์จึงจะเปิดได้</div>';
   return h;
@@ -7899,8 +7956,73 @@ function setPanelShow(open){
 }
 $('btnSettings').onclick=function(){ setPanelShow(!setOpen); };
 $('setPanel').addEventListener('click',function(e){
+  if(e.target.closest&&e.target.closest('[data-set-users]')){ setPanelShow(false); userDlgOpen(); return; }
   var b=e.target.closest&&e.target.closest('[data-set-copy]'); if(!b) return;
   var x=setLinks()[+b.dataset.setCopy]; if(x) copyText(x.url);
+});
+/* ---------- ผู้ใช้งานและผลงานรายคน (แอดมิน) / งานที่ฉันบันทึก (ผู้ใช้) ---------- */
+var usr={data:null,view:'',rec:null,code:null,busy:false,req:0};
+function userErr(err){ var m=(err&&err.message)||String(err); if(m.indexOf('รหัสเข้าใช้งาน')>-1){ userDlgClose(); askCode(); return; } toast(/ยังไม่ได้รองรับ API/.test(m)?'ฝั่งเซิร์ฟเวอร์ยังไม่รองรับรหัสรายคน — ต้อง Deploy Edge Function v12 ก่อน':m,true); }
+function userDlgClose(){ $('userDlg').style.display='none'; usr.code=null; usr.req++; }
+function userDlgOpen(){
+  if(!getCode()){ showLogin(''); return; }
+  $('userDlg').style.display='flex'; usr.code=null;
+  if(getRole()==='admin'){ usr.view='list'; userLoad(); } else userRecords(getUid(),'งานที่ฉันบันทึก');
+  $('uClose').focus();
+}
+function userLoad(){
+  var q=++usr.req; userRender(); gs('listUsers',[getCode()]).then(function(d){ if(q!==usr.req) return; usr.data=d; userRender(); },function(e){ if(q===usr.req) userErr(e); });
+}
+function userRecords(id,title){
+  var q=++usr.req; usr.view='rec'; usr.rec={id:id,title:title,data:null,err:''}; userRender();
+  gs('getUserRecords',[getCode(),id]).then(function(d){ if(q!==usr.req) return; usr.rec.data=d; userRender(); },function(e){ if(q!==usr.req) return; usr.rec.err=(e&&e.message)||String(e); userRender(); });
+}
+function userStat(u){ return u.cables+' สาย · '+(Number(u.km)||0).toFixed(2)+' กม. · รูป '+u.photos+(u.surveys?' · ข้อมูลเสา '+u.surveys:'')+(u.kml?' · KML '+u.kml:'')+(u.last?'<br>บันทึกล่าสุด '+esc(fmtThai(new Date(u.last))):''); }
+function userRender(){
+  var admin=getRole()==='admin', h='';
+  $('uBack').hidden=!(admin&&usr.view==='rec');
+  if(usr.view==='rec'){
+    var R=usr.rec, d=R.data; $('uTitle').textContent=R.title;
+    if(R.err) h='<div class="hint" style="color:#b45309">'+esc(R.err)+'</div>';
+    else if(!d) h='<div class="hint">กำลังโหลด…</div>';
+    else {
+      var sec=function(t,list,max,row){ return '<h4>'+t+' ('+list.length+(list.length>=max?'+ แสดงล่าสุด':'')+')</h4>'+(list.length?list.map(row).join(''):'<div class="hint">ยังไม่มี</div>'); };
+      h=sec('สายที่สำรวจ',d.cables,300,function(x){ var on=!!surv.map[x.runId+'|'+x.no]; return '<div class="rec"><b>'+esc(x.name||('สาย '+x.no))+'</b> · '+esc(x.owner||'ไม่ระบุเจ้าของ')+'<small>'+esc(x.startTag)+' → '+esc(x.endTag||'(ยังไม่สิ้นสุด)')+' · '+x.poles+' เสา · '+x.km.toFixed(2)+' กม.</small><small>'+esc(x.status)+' · '+esc(x.time)+'</small>'+(on?'<button type="button" class="ghost" data-u="map" data-k="'+esc(x.runId+'|'+x.no)+'">ดูบนแผนที่</button>':'')+'</div>'; })+
+        sec('รูปถ่าย',d.photos,100,function(x){ return '<div class="rec">เสา '+esc(x.tag)+'<small>'+esc(x.time)+' · '+esc(x.fileName)+'</small></div>'; })+
+        sec('ข้อมูลเสา',d.surveys,100,function(x){ return '<div class="rec">เสา '+esc(x.tag)+'<small>'+esc(x.time)+(x.note?' · '+esc(x.note):'')+'</small></div>'; })+
+        sec('ไฟล์เส้นทาง KML',d.kml,100,function(x){ return '<div class="rec">'+esc(x.name)+'<small>'+esc(x.owner||'ไม่ระบุเจ้าของ')+' · '+x.poles+' เสา · '+x.km.toFixed(2)+' กม. · '+esc(x.time)+'</small></div>'; });
+    }
+  } else {
+    $('uTitle').textContent='ผู้ใช้งานและผลงาน';
+    h='<form class="uadd" id="uAdd"><input id="uName" maxlength="60" placeholder="ชื่อ-นามสกุลผู้ใช้ใหม่" aria-label="ชื่อผู้ใช้ใหม่"><select id="uRole" aria-label="สิทธิ์"><option value="user">ผู้ใช้</option><option value="admin">แอดมิน</option></select><button type="submit"'+(usr.busy?' disabled':'')+'>เพิ่มผู้ใช้</button></form>';
+    if(usr.code) h+='<div class="ucode" role="status">รหัสเข้าใช้งานของ <b>'+esc(usr.code.name)+'</b><strong>'+esc(usr.code.code)+'</strong><button type="button" data-u="copy">คัดลอกรหัส</button><div class="hint" style="margin-top:6px">จดหรือส่งให้เจ้าของตอนนี้เลย รหัสนี้แสดงครั้งเดียว ถ้าลืมให้กด "ออกรหัสใหม่"</div></div>';
+    if(!usr.data) h+='<div class="hint" style="margin-top:10px">กำลังโหลด…</div>';
+    else {
+      h+='<div style="margin-top:10px">'+usr.data.users.map(function(u,i){
+        return '<div class="urow'+(u.active?'':' off')+'"><span class="nm">'+esc(u.name)+'</span>'+(u.fixed?'':'<span class="tagp">'+(u.role==='admin'?'แอดมิน':'ผู้ใช้')+'</span>'+(u.active?'':'<span class="tagp">ปิดใช้งาน</span>'))+
+          '<div class="ustat">'+userStat(u)+'</div><div class="uact"><button type="button" data-u="rec" data-i="'+i+'">ดูงานที่บันทึก</button>'+(u.fixed?'':
+          '<button type="button" class="ghost" data-u="name" data-i="'+i+'">เปลี่ยนชื่อ</button><button type="button" class="ghost" data-u="code" data-i="'+i+'">ออกรหัสใหม่</button>'+(u.id===usr.data.me?'':'<button type="button" class="danger" data-u="act" data-i="'+i+'">'+(u.active?'ปิดใช้งาน':'เปิดใช้งาน')+'</button>'))+'</div></div>'; }).join('')+'</div>'+
+        '<h4>รหัสเดิมที่ใช้ร่วมกัน</h4><div class="ustat">'+(usr.data.shared?'ยังเปิดอยู่ งานที่บันทึกด้วยรหัสนี้จะขึ้นว่า "ไม่ระบุผู้บันทึก" ปิดได้เมื่อทุกคนมีรหัสส่วนตัวและซิงก์งานค้างครบแล้ว':'ปิดอยู่ ทุกคนต้องใช้รหัสส่วนตัว')+'</div><div class="uact"><button type="button" class="'+(usr.data.shared?'danger':'ghost')+'" data-u="shared">'+(usr.data.shared?'ปิดรหัสร่วม':'เปิดรหัสร่วมอีกครั้ง')+'</button></div>';
+    }
+  }
+  var keep=$('uName')?$('uName').value:'', kr=$('uRole')?$('uRole').value:'user'; $('uBody').innerHTML=h; if($('uName')&&keep){ $('uName').value=keep; $('uRole').value=kr; }
+}
+function userDo(fn,args,done){ if(usr.busy) return; usr.busy=true; userRender(); gs(fn,[getCode()].concat(args)).then(function(r){ usr.busy=false; done(r); userLoad(); },function(e){ usr.busy=false; userRender(); userErr(e); }); }
+$('uClose').onclick=userDlgClose;
+$('uBack').onclick=function(){ usr.view='list'; userLoad(); };
+$('userDlg').addEventListener('click',function(e){ if(e.target===this) userDlgClose(); });
+$('userDlg').addEventListener('keydown',function(e){ if(e.key==='Escape') userDlgClose(); });
+$('uBody').addEventListener('submit',function(e){ e.preventDefault(); var n=$('uName').value.trim(); if(!n) return toast('กรอกชื่อผู้ใช้ก่อน',true); userDo('createUser',[{name:n,role:$('uRole').value}],function(r){ usr.code=r; if($('uName')) $('uName').value=''; }); });
+$('uBody').addEventListener('click',async function(e){
+  var b=e.target.closest&&e.target.closest('[data-u]'); if(!b) return;
+  var a=b.dataset.u, u=usr.data&&usr.data.users[+b.dataset.i];
+  if(a==='copy'){ copyText(usr.code.code); return; }
+  if(a==='rec'){ userRecords(u.id,'งานของ '+u.name); return; }
+  if(a==='map'){ var it=surv.map[b.dataset.k], pts=it?survPts(it):[]; if(!routeHasDistinctPoints(pts)) return toast('สายนี้มีพิกัดไม่ครบสำหรับแสดงแนว',true); userDlgClose(); if(!surv.on){ surv.on=true; survDraw(); } var bd=new google.maps.LatLngBounds(); pts.forEach(function(q){ bd.extend(toLL(q)); }); map.fitBounds(bd,70); return; }
+  if(a==='name'){ var n=await askBox('เปลี่ยนชื่อ "'+u.name+'"\nกรอกชื่อใหม่ งานเก่าทั้งหมดจะแสดงชื่อใหม่ด้วย',true); if(typeof n==='string'&&n.trim()) userDo('updateUser',[u.id,{name:n}],function(){ toast('เปลี่ยนชื่อแล้ว'); survReloadAll(); }); return; }
+  if(a==='code'){ if(await askBox('ออกรหัสใหม่ให้ '+u.name+'?\nรหัสเดิมจะใช้ไม่ได้ทันที งานที่ยังไม่ซิงก์ในเครื่องของเขาจะส่งไม่ได้ ให้ซิงก์ให้ครบก่อน')) userDo('resetUserCode',[u.id],function(r){ usr.code=r; }); return; }
+  if(a==='act'){ if(!u.active||await askBox('ปิดใช้งาน '+u.name+'?\nเข้าแอปไม่ได้จนกว่าจะเปิดใหม่ งานที่บันทึกไว้ยังอยู่ครบ')) userDo('updateUser',[u.id,{active:!u.active}],function(){}); return; }
+  if(a==='shared'){ var on=usr.data.shared; if(!on||await askBox('ปิดรหัสที่ใช้ร่วมกัน?\nคนที่ยังไม่มีรหัสส่วนตัวจะเข้าแอปไม่ได้ และงานออฟไลน์ที่ค้างด้วยรหัสนี้จะส่งไม่ได้')) userDo('setSharedCode',[!on],function(){}); }
 });
 $('sheetTop').onkeydown=function(e){ if(e.target!==this) return; if(e.key==='Enter'||e.key===' '){ e.preventDefault(); this.onclick(); } };
 $('btnQuickPhoto').onclick=function(){ $('btnPhoto').onclick(); };

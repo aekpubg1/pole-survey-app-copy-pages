@@ -226,6 +226,9 @@
     if (rec.method === 'uploadPhoto' && a[4] instanceof Blob) return base64FromBlob(a[4]).then(function (b64) { a[4] = b64; return a; });
     return Promise.resolve(a);
   }
+  /* รหัสที่ใช้ตอนบันทึกรายการนี้ (ส่งด้วยรหัสเดิมเสมอ เพื่อให้ผู้บันทึกถูกคน แม้เครื่องเปลี่ยนผู้ใช้แล้ว) */
+  function queuedCode(rec) { var a = rec.args && rec.args[0]; return String(a && typeof a === 'object' ? a.code || '' : a || ''); }
+  function clearReads() { return tx('cache', 'readwrite', function (s) { s.clear(); }); }
   function syncQueue() {
     if (syncing || !navigator.onLine) return updateStatus();
     syncing = true;
@@ -244,7 +247,7 @@
             return dbDelete('queue', rec.id).then(function () { synced++; });
           }).catch(function (err) {
             /* เซิร์ฟเวอร์ไม่ให้สิทธิ์รายการนี้: เก็บไว้ในคิว แต่ไม่ให้ขวางรายการถัดไป */
-            if (err && err.status === 403) { denied = err; return; }
+            if (err && (err.status === 403 || (err.status === 401 && queuedCode(rec) !== getCode()))) { denied = err; return; }
             lastError = err;
           });
         });
@@ -254,7 +257,7 @@
           if (synced) toastSafe('ซิงก์ข้อมูลออฟไลน์สำเร็จ ' + synced + ' รายการ', false);
           if (!lastError) lastError = denied;
           if (lastError) {
-            if (lastError.status === 401) toastSafe('รหัสเข้าใช้งานไม่ถูกต้อง — เปิดแอปเพื่อกรอกรหัสใหม่ แล้วกดซิงก์อีกครั้ง', true);
+            if (lastError.status === 401) toastSafe(denied === lastError ? 'มีงานค้างที่บันทึกด้วยรหัสเก่าซึ่งใช้ไม่ได้แล้ว งานยังอยู่ในเครื่องนี้ — แจ้งแอดมินก่อนล้างข้อมูลเบราว์เซอร์' : 'รหัสเข้าใช้งานไม่ถูกต้อง — เปิดแอปเพื่อกรอกรหัสใหม่ แล้วกดซิงก์อีกครั้ง', true);
             else toastSafe('ซิงก์ไม่ครบ ข้อมูลค้างไว้ในเครื่องอีกครั้ง: ' + (lastError.message || lastError), true);
           }
         });
@@ -343,7 +346,7 @@
   window.google.script = window.google.script || {};
   try { Object.defineProperty(window.google.script, 'run', { configurable: true, get: makeRunner }); }
   catch (_) { window.google.script.run = makeRunner(); }
-  window.PoleOfflineSync = { sync: syncQueue, status: updateStatus, queuedCount: queueCount, cached: offlineRead };
+  window.PoleOfflineSync = { sync: syncQueue, status: updateStatus, queuedCount: queueCount, cached: offlineRead, clearReads: clearReads };
   window.addEventListener('online', function () { updateStatus().then(syncQueue); });
   window.addEventListener('offline', updateStatus);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && navigator.onLine) syncQueue(); });
