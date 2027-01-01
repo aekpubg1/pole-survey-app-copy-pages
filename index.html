@@ -110,6 +110,12 @@
   button{font:inherit;border:0;border-radius:8px;padding:9px 12px;cursor:pointer;background:var(--brand);color:#fff;font-weight:500}
   button.ghost{background:#fff;color:var(--brand);border:1px solid var(--brand)}
   button.danger{background:#fff;color:var(--bad);border:1px solid var(--bad);padding:5px 9px;font-size:13px}
+  /* การ์ด "สายที่เคยสำรวจที่เสา": ไฮไลท์ปุ่มที่กดล่าสุด + แถบสีของสายนั้น */
+  .hist-it{margin-top:8px;padding:6px 6px 8px;border-top:1px solid #cfe0f5}
+  .hist-it.sel{background:#fff8d6;border-radius:8px;box-shadow:inset 4px 0 0 #f5b301;padding-left:12px}
+  .hist-it button.on{color:#fff;box-shadow:0 0 0 3px #ffd54a}
+  .hist-it button.ghost.on{background:var(--brand)}
+  .hist-it button.danger.on{background:var(--bad)}
   button:disabled{opacity:.5;cursor:default}
   .cable{border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:8px;padding:8px 10px;margin:8px 0;background:#fcfbff}
   .cable-h{display:flex;justify-content:space-between;align-items:center;font-weight:700}
@@ -2532,7 +2538,7 @@ function survSync(){
   if(!map||!poles.length) return;
   if(surv.busy){ surv.again=true; return; }
   surv.busy=true;
-  gs('getSurveyedChanges',[getCode(),surv.since]).then(function(r){
+  gs('getSurveyedChanges',[getCode(),surv.since,runDevId()]).then(function(r){
     surv.busy=false; surv.err='';
     var full=surv.since===0, items=(r&&r.items)||[];
     try{ if(typeof ntf!=='undefined'&&ntf) ntfSurvey(items); }catch(e){ if(window.console) console.warn('ntfSurvey',e); }
@@ -5649,7 +5655,7 @@ async function runDraftStartup(){
         if(await askBox('ไม่พบงานค้างในเครื่องนี้ แต่พบงานสำรวจที่ค้างอยู่บน Supabase'+(d.run.name?'\nเส้นทาง: '+d.run.name:'')+(o.tag?'\nต้นทาง: '+o.tag:'')+((cur.pend&&cur.pend.length)?'\nลากไว้ '+cur.pend.length+' เสา':'')+'\nบันทึกเมื่อ '+fmtThai(new Date(d.savedAt))+'\n\nถ้าเป็นงานของคุณ (เช่น ล้างข้อมูลเบราว์เซอร์/เปลี่ยนเบราว์เซอร์) กด ตกลง เพื่อทำต่อ\nถ้าเป็นงานของคนอื่น กด ยกเลิก')){
           if(restoreRunDraft(d)){ runPanelOpen(); scheduleRunDraftSave(); toast('กู้คืนงานสำรวจจาก Supabase แล้ว'); }
         }
-      }).withFailureHandler(function(){}).listRunDrafts(getCode());
+      }).withFailureHandler(function(){}).listRunDrafts(getCode(),runDevId());
     }
   }
   runDraftReady=true;
@@ -6526,7 +6532,7 @@ function runStopAtLL(latLng){
   return null;
 }
 /* ---- ดึงประวัติสายที่เคยสำรวจที่เสาที่เลือก (เช่นจุดแยก) เพื่อนำข้อมูลมาสำรวจต่อ ---- */
-var poleHist={tag:'',busy:false,err:'',list:[]}, histCache={}, histPoly=null, histGlow=null, histMarkers=[];
+var poleHist={tag:'',busy:false,err:'',list:[],sel:''}, histCache={}, histPoly=null, histGlow=null, histMarkers=[];
 function clearHistRouteHighlight(){
   if(histGlow){ histGlow.setMap(null); histGlow=null; }
   if(histPoly){ histPoly.setMap(null); histPoly=null; }
@@ -6536,7 +6542,7 @@ function runHistTick(tag){
   var vis=$('tabRun')&&$('tabRun').style.display!=='none';
   if(!vis||!tag) tag='';
   if(tag===poleHist.tag) return;
-  poleHist.tag=tag; poleHist.list=[]; poleHist.err=''; poleHist.busy=false;
+  poleHist.tag=tag; poleHist.sel=''; poleHist.list=[]; poleHist.err=''; poleHist.busy=false;
   clearHistRouteHighlight();
   if(!tag){ runHistRender(); return; }
   var key=tag+'|'+(run&&!run.done?run.id:'');
@@ -6550,12 +6556,27 @@ function runHistTick(tag){
     poleHist.busy=false; poleHist.err=(err&&err.message)||String(err); runHistRender();
   });
 }
+/* จำปุ่มที่กดล่าสุดของการ์ดนี้ (รหัสสำรวจ|เส้นที่|ปุ่ม) ไฮไลท์อยู่จนกดปุ่มอื่นหรือเปลี่ยนเสา */
+function histKey(it){ return String(it.runId||'')+'|'+String(it.no||'')+'|'; }
+function histSelect(i,act){
+  var it=poleHist.list[i]; if(!it) return;
+  poleHist.sel=histKey(it)+act;
+  document.querySelectorAll('.hist-it').forEach(function(row){
+    var x=poleHist.list[+row.dataset.hi], k=x?histKey(x):'', hit=false;
+    row.querySelectorAll('button[data-hact]').forEach(function(b){ var on=!!x&&poleHist.sel===k+b.dataset.hact; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false'); if(on) hit=true; });
+    row.classList.toggle('sel',hit);
+  });
+}
+function histBtn(it,i,act,cls,label){
+  var on=poleHist.sel===histKey(it)+act;
+  return '<button type="button" class="'+cls+(on?' on':'')+'" aria-pressed="'+on+'" data-hact="'+act+'" data-'+act+'="'+i+'">'+label+'</button>';
+}
 function histItem(it,i){
   var L=runDetailLines(it), where=it.pos===1?'เริ่มที่เสานี้':(it.pos===it.poles?'สิ้นสุดที่เสานี้':'ผ่านเสานี้');
-  return '<div style="margin-top:8px;padding-top:6px;border-top:1px solid #cfe0f5"><b>สาย '+it.no+'</b> '+esc(it.owner||'ไม่ระบุเจ้าของ')+' · '+where+
+  return '<div class="hist-it'+(poleHist.sel.indexOf(histKey(it))===0?' sel':'')+'" data-hi="'+i+'"><b>สาย '+it.no+'</b> '+esc(it.owner||'ไม่ระบุเจ้าของ')+' · '+where+
     '<small style="display:block;color:#6b6780">'+(L.length?L.join(' · '):'ยังไม่ระบุรายละเอียด')+'</small>'+
     '<small style="display:block;color:#6b6780">เส้นทาง "'+esc(it.runName)+'" · '+esc(it.startTag)+' → '+esc(it.endTag||'(ยังไม่สิ้นสุด)')+' · เสาลำดับ '+it.pos+'/'+it.poles+(it.time?' · '+esc(it.time):'')+((it.photoUrls||[]).length?' · รูปที่เสานี้ '+it.photoUrls.length:'')+'</small>'+
-    '<div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="ghost" data-hc="'+i+'">+ ต่อสายนี้ที่เสานี้</button><button type="button" class="danger" data-hv="'+i+'">ดูเส้น</button><button type="button" class="ghost" data-he="'+i+'">แก้ไขสายนี้</button></div></div>';
+    '<div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">'+histBtn(it,i,'hc','ghost','+ ต่อสายนี้ที่เสานี้')+histBtn(it,i,'hv','danger','ดูเส้น')+histBtn(it,i,'he','ghost','แก้ไขสายนี้')+'</div></div>';
 }
 function runHistRender(){
   var h=poleHist, html='';
@@ -6723,6 +6744,7 @@ $('tabRun').addEventListener('change',function(e){
 $('tabRun').addEventListener('click',function(e){
   var t=e.target.closest('[data-edit],[data-ra],[data-resave],[data-stop],[data-hc],[data-hv],[data-he]');
   if(t&&(run||t.dataset.hc!==undefined||t.dataset.hv!==undefined||t.dataset.he!==undefined)){
+    if(t.dataset.hact) histSelect(+t.dataset[t.dataset.hact],t.dataset.hact);
     if(t.dataset.he!==undefined){ var hi=poleHist.list[+t.dataset.he]; if(hi) sedOpen(hi.runId+'|'+hi.no); }
     else if(t.dataset.hc!==undefined) runContinue(+t.dataset.hc);
     else if(t.dataset.hv!==undefined) runHistView(+t.dataset.hv);
@@ -7633,7 +7655,7 @@ function ntfSurveyTitle(x){
 function ntfPollDrafts(cb){
   if(!ntfIsAdmin()||!getCode()||ntf.pd){ if(cb) cb(); return; }
   ntf.pd=true;
-  gs('listRunDrafts',[getCode()]).then(function(list){
+  gs('listRunDrafts',[getCode(),runDevId()]).then(function(list){
     (list||[]).forEach(function(x){ try{ var d=JSON.parse(x.json), id=d&&d.run&&d.run.id; if(id&&x.dev) ntf.runDev[String(id)]=x.dev; }catch(e){} });
     var ch=false;
     ntf.list.forEach(function(e){ if(e.cat==='survey'&&!e.self&&!e.dev&&e.runId&&ntf.runDev[e.runId]){ e.dev=ntf.runDev[e.runId]; e.title=ntfSurveyTitle(e); ch=true; } });

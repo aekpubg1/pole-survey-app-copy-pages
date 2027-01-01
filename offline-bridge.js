@@ -231,7 +231,7 @@
     syncing = true;
     return Promise.all([dbAll('queue'), loadLinkMap()]).then(function (values) {
       var queue = values[0].sort(function (a, b) { return a.createdAt - b.createdAt; }), links = values[1];
-      var chain = Promise.resolve(), synced = 0, lastError = null;
+      var chain = Promise.resolve(), synced = 0, lastError = null, denied = null;
       queue.forEach(function (rec) {
         chain = chain.then(function () {
           if (lastError || !navigator.onLine) return;
@@ -243,6 +243,8 @@
             }
             return dbDelete('queue', rec.id).then(function () { synced++; });
           }).catch(function (err) {
+            /* เซิร์ฟเวอร์ไม่ให้สิทธิ์รายการนี้: เก็บไว้ในคิว แต่ไม่ให้ขวางรายการถัดไป */
+            if (err && err.status === 403) { denied = err; return; }
             lastError = err;
           });
         });
@@ -250,6 +252,7 @@
       return chain.then(function () {
         return updateStatus().then(function () {
           if (synced) toastSafe('ซิงก์ข้อมูลออฟไลน์สำเร็จ ' + synced + ' รายการ', false);
+          if (!lastError) lastError = denied;
           if (lastError) {
             if (lastError.status === 401) toastSafe('รหัสเข้าใช้งานไม่ถูกต้อง — เปิดแอปเพื่อกรอกรหัสใหม่ แล้วกดซิงก์อีกครั้ง', true);
             else toastSafe('ซิงก์ไม่ครบ ข้อมูลค้างไว้ในเครื่องอีกครั้ง: ' + (lastError.message || lastError), true);

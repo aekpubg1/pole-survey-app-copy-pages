@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 /*
  * pole-survey-api — API ของหน้าเว็บสำรวจสายสื่อสาร (GitHub Pages) บน Supabase
  * รูปแบบคำขอ: POST { method, args } เหมือน google.script.run ของ Apps Script
+ * v11: saveCableStop/undoCableStop ตรวจเจ้าของสายด้วย · ไม่ส่งรหัสเครื่องของคนอื่นให้ผู้ทดลองใช้
  * v10: เจ้าของสาย (cable_summaries.created_dev) — ผู้ทดลองใช้แก้/ลบได้เฉพาะสายของเครื่องตัวเอง
  * v9: หน้า login + รหัส 2 ระดับ (แอดมิน / ผู้ทดลองใช้) — checkCode คืน { role }
  * v2: รองรับคำสั่งของหน้าเว็บ Apps Script v97 (getPolesPacked, RD03/RD05, heartbeat,
@@ -67,6 +68,31 @@ function assertCableOwner(role: string, old: any, dev: string, what: string) {
   if (role !== "user") return;
   const owner = String(old?.created_dev ?? "");
   if (!owner || !dev || owner !== dev) throw new Error("สิทธิ์ไม่พอ: " + what + "ได้เฉพาะสายที่บันทึกจากเครื่องนี้ (สายอื่นให้แอดมินดำเนินการ)");
+}
+/* v11: ตรวจสิทธิ์ก่อนเขียน/ลบสายผ่าน saveCableStop และ undoCableStop (ตรวจครบทุกเส้นก่อน จึงไม่มีการเขียนค้างครึ่งทาง)
+   - สายที่มีอยู่แล้ว: ต้องเป็นของเครื่องนี้ · สายใหม่ในรอบสำรวจเดิม: เครื่องนี้ต้องเป็นเจ้าของสายในรอบนั้นอย่างน้อย 1 เส้น */
+async function assertRunWritable(db: any, role: string, runId: string, lineNos: number[], dev: string, what: string) {
+  if (role !== "user") return;
+  if (!dev) throw new Error("สิทธิ์ไม่พอ: ไม่พบรหัสเครื่อง กรุณารีเฟรชหน้าแล้วลองใหม่");
+  const { data, error } = await db.from("cable_summaries").select("line_no,created_dev").eq("run_id", runId);
+  if (error) {
+    if (/created_dev/.test(String(error.message ?? ""))) throw new Error("ฐานข้อมูลยังไม่มีคอลัมน์ created_dev กรุณาแจ้งแอดมินให้รัน SQL ใน supabase/UPDATE-v11-TH.md");
+    throw error;
+  }
+  const rows = data ?? [];
+  if (!rows.length) return;
+  const byNo = new Map<number, any>(rows.map((r: any) => [Number(r.line_no), r]));
+  for (const no of lineNos) if (byNo.has(no)) assertCableOwner(role, byNo.get(no), dev, what);
+  if (!rows.some((r: any) => String(r.created_dev ?? "") === dev)) assertCableOwner(role, rows[0], dev, what);
+}
+/* v11: ผู้ทดลองใช้เห็นรหัสเครื่องจริงเฉพาะของตัวเอง เครื่องอื่นได้นามแฝงที่ย้อนกลับเป็นรหัสจริงไม่ได้ (แอดมินเห็นรหัสจริง) */
+async function maskDevs(role: string, self: string, devs: string[]) {
+  const out = new Map<string, string>();
+  for (const d of new Set(devs)) {
+    if (!d || role === "admin" || d === self) { out.set(d, d); continue; }
+    out.set(d, "x" + (await sha256("dev-alias:" + (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "") + ":" + d)).slice(0, 16));
+  }
+  return out;
 }
 async function settingHash(db: any, key: string) {
   const { data, error } = await db.from("app_settings").select("value").eq("key", key).maybeSingle();
@@ -387,10 +413,12 @@ async function upsertSummaries(db: any, runId: string, runName: string, summarie
     }
   }
 }
-async function saveCableStop(db: any, p: any) {
+async function saveCableStop(db: any, p: any, role: string) {
   const runId = String(p.runId ?? "").trim();
   if (!runId) throw new Error("ไม่พบรหัสสำรวจ กรุณาเริ่มรอบสำรวจใหม่");
-  await upsertSummaries(db, runId, String(p.runName ?? ""), Array.isArray(p.summaries) ? p.summaries : [], String(p.tag ?? "").trim(), devOf(p.dev));
+  const summaries = Array.isArray(p.summaries) ? p.summaries : [], dev = devOf(p.dev);
+  await assertRunWritable(db, role, runId, summaries.map((r: any) => Number(r.no) || 1), dev, "บันทึกต่อ");
+  await upsertSummaries(db, runId, String(p.runName ?? ""), summaries, String(p.tag ?? "").trim(), dev);
   const newKeys = storageKeysFrom(p.newPhotoUrls ?? []);
   if (newKeys.length) {
     const { error } = await db.from("pole_photos").update({ run_id: runId, status: "บันทึกเส้นทางแล้ว" }).in("storage_key", newKeys);
@@ -400,22 +428,25 @@ async function saveCableStop(db: any, p: any) {
   return { ok: true };
 }
 /* ยกเลิกช่วงล่าสุดที่บันทึกแล้ว: ลบสายที่เริ่มในช่วงนั้น และคืนค่าสายที่ผ่านต่อกลับเป็นค่าก่อนบันทึก */
-async function undoCableStop(db: any, p: any) {
+async function undoCableStop(db: any, p: any, role: string) {
   const runId = String(p?.runId ?? "").trim();
   if (!runId) throw new Error("ไม่พบรหัสสำรวจของงานนี้");
   const nos = [...new Set((Array.isArray(p.deleteNos) ? p.deleteNos : []).map((n: unknown) => Number(n)).filter((n: number) => Number.isFinite(n)))];
+  const summaries = Array.isArray(p.summaries) ? p.summaries : [], dev = devOf(p.dev);
+  await assertRunWritable(db, role, runId, [...nos, ...summaries.map((r: any) => Number(r.no) || 1)] as number[], dev, "ยกเลิกช่วง");
   let deleted = 0;
   if (nos.length) {
-    const { data, error } = await db.from("cable_summaries").delete().eq("run_id", runId).in("line_no", nos).select("line_no");
+    let q = db.from("cable_summaries").delete().eq("run_id", runId).in("line_no", nos);
+    if (role === "user") q = q.eq("created_dev", dev);
+    const { data, error } = await q.select("line_no");
     if (error) throw error;
     deleted = (data ?? []).length;
   }
-  const summaries = Array.isArray(p.summaries) ? p.summaries : [];
-  if (summaries.length) await upsertSummaries(db, runId, String(p.runName ?? ""), summaries, "");
+  if (summaries.length) await upsertSummaries(db, runId, String(p.runName ?? ""), summaries, "", dev);
   await updateSurveyState(db);
   return { ok: true, deleted, reverted: summaries.length };
 }
-async function getSurveyedChanges(db: any, sinceInput: unknown) {
+async function getSurveyedChanges(db: any, sinceInput: unknown, role: string, devInput: unknown) {
   const since = Number(sinceInput) || 0;
   const all: any[] = [];
   let start = 0;
@@ -429,6 +460,7 @@ async function getSurveyedChanges(db: any, sinceInput: unknown) {
     if (got.length < 1000 || all.length >= 50000) break;
     start += got.length;
   }
+  const devs = await maskDevs(role, devOf(devInput), all.map((r) => String(r.created_dev ?? "")));
   const items = all.map((r) => {
     const tags = normTags(r.tags_json);
     return {
@@ -438,7 +470,7 @@ async function getSurveyedChanges(db: any, sinceInput: unknown) {
       startTag: String(r.start_tag ?? tags[0] ?? ""), endTag: String(r.end_tag ?? ""), status: String(r.status ?? ""),
       km: Number(r.distance_km) || 0, tags, a: r.start_lat == null || r.start_lon == null ? null : [Number(r.start_lat), Number(r.start_lon)],
       z: r.end_lat == null || r.end_lon == null ? null : [Number(r.end_lat), Number(r.end_lon)],
-      t: new Date(r.updated_at).getTime(), poles: Number(r.pole_count) || tags.length, dev: String(r.created_dev ?? ""),
+      t: new Date(r.updated_at).getTime(), poles: Number(r.pole_count) || tags.length, dev: devs.get(String(r.created_dev ?? "")) ?? "",
     };
   });
   const { data: st, error: stateError } = await db.from("app_state").select("survey_version").eq("id", 1).maybeSingle();
@@ -566,15 +598,17 @@ async function getDraft(db: any, key: string, type: string) {
   if (error) throw error;
   return data?.payload ?? "";
 }
-async function listRunDrafts(db: any) {
+async function listRunDrafts(db: any, role: string, devInput: unknown) {
   const since = new Date(Date.now() - 7 * 864e5).toISOString();
   const { data, error } = await db.from("app_drafts").select("draft_key,payload,updated_at").eq("draft_type", "run").gte("updated_at", since).order("updated_at", { ascending: false }).limit(10);
   if (error) throw error;
-  return (data ?? []).map((r: any) => ({ dev: String(r.draft_key).startsWith("run:") ? String(r.draft_key).slice(4) : "", t: new Date(r.updated_at).getTime(), json: String(r.payload ?? "") }));
+  const devKey = (r: any) => String(r.draft_key).startsWith("run:") ? String(r.draft_key).slice(4) : "";
+  const devs = await maskDevs(role, devOf(devInput), (data ?? []).map(devKey));
+  return (data ?? []).map((r: any) => ({ dev: devs.get(devKey(r)) ?? "", t: new Date(r.updated_at).getTime(), json: String(r.payload ?? "") }));
 }
 
 /* ---------- อุปกรณ์ออนไลน์ ---------- */
-async function heartbeat(db: any, devInput: unknown, info: any) {
+async function heartbeat(db: any, devInput: unknown, info: any, role: string) {
   const dev = String(devInput ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
   const now = Date.now();
   if (dev) {
@@ -585,7 +619,8 @@ async function heartbeat(db: any, devInput: unknown, info: any) {
   if (error) throw error;
   /* ลบเครื่องที่หายไปนานแล้ว (นาน ๆ ครั้ง) */
   if (Math.random() < 0.02) await db.from("device_heartbeats").delete().lt("seen_at", new Date(now - 7 * 864e5).toISOString());
-  const list = (data ?? []).map((r: any) => ({ dev: r.dev, t: new Date(r.seen_at).getTime(), kind: r.kind, mode: r.mode }));
+  const devs = await maskDevs(role, dev, (data ?? []).map((r: any) => String(r.dev)));
+  const list = (data ?? []).map((r: any) => ({ dev: devs.get(String(r.dev)) ?? "", t: new Date(r.seen_at).getTime(), kind: r.kind, mode: r.mode }));
   return { n: list.length, now, list };
 }
 
@@ -711,10 +746,10 @@ async function compat(db: any, method: string, args: any[]) {
       return (await storePhoto(db, meta, String(args[4] ?? ""))).url;
     }
     case "saveSurvey": return await saveSurvey(db, args[0] ?? {});
-    case "saveCableStop": return await saveCableStop(db, args[0] ?? {});
-    case "undoCableStop": return await undoCableStop(db, args[0] ?? {});
-    case "getSurveyedChanges": return await getSurveyedChanges(db, args[1]);
-    case "getSurveyedRoutes": return (await getSurveyedChanges(db, 0)).items;
+    case "saveCableStop": return await saveCableStop(db, args[0] ?? {}, role);
+    case "undoCableStop": return await undoCableStop(db, args[0] ?? {}, role);
+    case "getSurveyedChanges": return await getSurveyedChanges(db, args[1], role, args[2]);
+    case "getSurveyedRoutes": return (await getSurveyedChanges(db, 0, role, args[1])).items;
     case "getSurveyVersion": {
       const { data, error } = await db.from("app_state").select("survey_version").eq("id", 1).maybeSingle();
       if (error) throw error;
@@ -739,8 +774,8 @@ async function compat(db: any, method: string, args: any[]) {
       if (error) throw error;
       return (data ?? []).length;
     }
-    case "listRunDrafts": return await listRunDrafts(db);
-    case "heartbeat": return await heartbeat(db, args[1], args[2]);
+    case "listRunDrafts": return await listRunDrafts(db, role, args[1]);
+    case "heartbeat": return await heartbeat(db, args[1], args[2], role);
     case "getRdLayers": return await getRdLayers(db);
     case "getRdPoleInfo": return await getRdPoleInfo(db, args[1]);
     case "importRdData": return await importRdData(db, args[1], args[2], args[3]);
